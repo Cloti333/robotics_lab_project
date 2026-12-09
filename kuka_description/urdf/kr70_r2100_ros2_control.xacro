@@ -1,52 +1,99 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0"?>
+<!--
+  ros2_control + Gazebo Fortress plugins for the KUKA KR70 R2100.
+
+  * Arm joints expose an EFFORT command interface: torques come from the
+    computed-torque controller (kuka_control/ComputedTorqueController).
+  * The Robotiq 2F-85 is driven in POSITION mode on its master knuckle joint; the
+    other finger joints follow through ign_ros2_control's mimic support.
+  * initial_value on the position state interfaces makes Gazebo reset the arm to the
+    home configuration when the robot is spawned.
+  * A DetachableJoint system welds the grasped cube to link_6 on request (fixed joints
+    are lumped when URDF is converted to SDF, so the gripper base is part of link_6).
+-->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="kuka70_r2100_ros2_control" params="prefix">
-    <ros2_control name="IgnitionSystem" type="system">
+
+  <xacro:macro name="kuka_effort_joint" params="name initial">
+    <joint name="${name}">
+      <command_interface name="effort"/>
+      <state_interface name="position">
+        <param name="initial_value">${initial}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="kuka_mimic_joint" params="name master multiplier">
+    <joint name="${name}">
+      <param name="mimic">${master}</param>
+      <param name="multiplier">${multiplier}</param>
+      <state_interface name="position"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="kuka_kr70_ros2_control"
+               params="prefix gripper_name controllers_file namespace grasp_object_model grasp_object_link">
+
+    <xacro:property name="topic_ns" value="${'/' + namespace if namespace else ''}"/>
+
+    <ros2_control name="KukaKR70System" type="system">
       <hardware>
-          <plugin>ign_ros2_control/IgnitionSystem</plugin>
+        <plugin>ign_ros2_control/IgnitionSystem</plugin>
       </hardware>
-      <joint name="${prefix}joint_1">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">0.0</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="${prefix}joint_2">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">-1.5708</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="${prefix}joint_3">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">1.5708</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="${prefix}joint_4">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">0.0</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="${prefix}joint_5">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">0.0</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
-      <joint name="${prefix}joint_6">
-        <command_interface name="position"/>
-        <state_interface name="position">
-          <param name="initial_value">0.0</param>
-        </state_interface>
-        <state_interface name="velocity"/>
-      </joint>
+      <!-- Home configuration: wrist above the table, gripper pointing down. -->
+      <xacro:kuka_effort_joint name="${prefix}joint_1" initial="0.0"/>
+      <xacro:kuka_effort_joint name="${prefix}joint_2" initial="-1.5708"/>
+      <xacro:kuka_effort_joint name="${prefix}joint_3" initial="1.5708"/>
+      <xacro:kuka_effort_joint name="${prefix}joint_4" initial="0.0"/>
+      <xacro:kuka_effort_joint name="${prefix}joint_5" initial="1.5708"/>
+      <xacro:kuka_effort_joint name="${prefix}joint_6" initial="0.0"/>
+
+      <xacro:if value="${gripper_name == 'robotiq_2f_85'}">
+        <xacro:property name="master" value="${prefix}robotiq_85_left_knuckle_joint"/>
+        <joint name="${master}">
+          <command_interface name="position"/>
+          <state_interface name="position">
+            <param name="initial_value">0.0</param>
+          </state_interface>
+          <state_interface name="velocity"/>
+        </joint>
+        <xacro:kuka_mimic_joint name="${prefix}robotiq_85_right_knuckle_joint" master="${master}" multiplier="-1"/>
+        <xacro:kuka_mimic_joint name="${prefix}robotiq_85_left_inner_knuckle_joint" master="${master}" multiplier="1"/>
+        <xacro:kuka_mimic_joint name="${prefix}robotiq_85_right_inner_knuckle_joint" master="${master}" multiplier="-1"/>
+        <xacro:kuka_mimic_joint name="${prefix}robotiq_85_left_finger_tip_joint" master="${master}" multiplier="-1"/>
+        <xacro:kuka_mimic_joint name="${prefix}robotiq_85_right_finger_tip_joint" master="${master}" multiplier="1"/>
+      </xacro:if>
     </ros2_control>
+
+    <gazebo>
+      <plugin filename="libign_ros2_control-system.so" name="ign_ros2_control::IgnitionROS2ControlPlugin">
+        <parameters>${controllers_file}</parameters>
+        <xacro:if value="${namespace != ''}">
+          <ros>
+            <namespace>/${namespace}</namespace>
+          </ros>
+        </xacro:if>
+      </plugin>
+    </gazebo>
+
+    <!--
+      Fortress 6.15+ attaches on startup (no initial_attach before 6.18), so the pick
+      node detaches once at startup and attaches again after closing the fingers.
+      initial_attach is honoured by newer releases and ignored by older ones.
+    -->
+    <gazebo>
+      <plugin filename="ignition-gazebo-detachable-joint-system"
+              name="ignition::gazebo::systems::DetachableJoint">
+        <parent_link>${prefix}link_6</parent_link>
+        <child_model>${grasp_object_model}</child_model>
+        <child_link>${grasp_object_link}</child_link>
+        <initial_attach>false</initial_attach>
+        <attach_topic>${topic_ns}/gripper/attach</attach_topic>
+        <detach_topic>${topic_ns}/gripper/detach</detach_topic>
+        <output_topic>${topic_ns}/gripper/attach_state</output_topic>
+        <suppress_child_warning>true</suppress_child_warning>
+      </plugin>
+    </gazebo>
   </xacro:macro>
 </robot>

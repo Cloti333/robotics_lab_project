@@ -2,11 +2,10 @@
 <robot xmlns:xacro="http://wiki.ros.org/xacro">
   <xacro:macro name="kuka_kr70_r2100_robot" params="
     prefix
-    robot_name
     gripper_name
+    tcp_offset_85:=0.135
   ">
 
-    <!-- ros2 control instance -->
     <xacro:arg name="pkg_path" default="$(find kuka_description)"/>
     <link name="world"/>
     <link name="${prefix}base_link">
@@ -212,29 +211,38 @@
     </joint>
 
     <!-- Grippers -->
-    <xacro:if value="${gripper_name != 'robotiq_2f_85' and gripper_name != 'robotiq_2f_140'}">
-        <xacro:include filename="$(find kuka_description)/urdf/kr70_r2100_ros2_control.xacro"/>
-        <xacro:kuka70_r2100_ros2_control prefix="${prefix}"/>
-    </xacro:if>
     <xacro:if value="${gripper_name == 'robotiq_2f_85'}">
-      <xacro:include filename="$(find kuka_description)/urdf/kr70_r2100_2f85_ros2_control.xacro"/>
-      <xacro:kuka70_r2100_2f85_ros2_control
-        prefix="${prefix}"
-        robot_name="${robot_name}"/>
       <xacro:include filename="$(find robotiq_description)/urdf/robotiq_2f_85_macro.urdf.xacro" />
       <xacro:robotiq_gripper prefix="${prefix}" parent="${prefix}link_6">
         <origin rpy="0.0 ${pi} 0.0" xyz="0.0 0.0 -0.036" />
       </xacro:robotiq_gripper>
+      <!-- Tool center point: midpoint between the open finger pads (z along approach, x along closing). -->
+      <link name="${prefix}tcp"/>
+      <joint name="${prefix}tcp_joint" type="fixed">
+        <parent link="${prefix}robotiq_85_base_link"/>
+        <child link="${prefix}tcp"/>
+        <origin rpy="0 0 0" xyz="0 0 ${tcp_offset_85}"/>
+      </joint>
     </xacro:if>
     <xacro:if value="${gripper_name == 'robotiq_2f_140'}">
-      <xacro:include filename="$(find kuka_description)/urdf/kr70_r2100_2f140_ros2_control.xacro"/>
-      <xacro:kuka70_r2100_2f140_ros2_control
-        prefix="${prefix}"
-        robot_name="${robot_name}"/>
       <xacro:include filename="$(find robotiq_description)/urdf/robotiq_2f_140_macro.urdf.xacro" />
       <xacro:robotiq_gripper prefix="${prefix}" parent="${prefix}link_6">
         <origin rpy="0.0 ${pi} 0.0" xyz="0.0 0.0 -0.036" />
       </xacro:robotiq_gripper>
+      <link name="${prefix}tcp"/>
+      <joint name="${prefix}tcp_joint" type="fixed">
+        <parent link="${prefix}robotiq_base_link"/>
+        <child link="${prefix}tcp"/>
+        <origin rpy="0 0 0" xyz="0 0 0.20"/>
+      </joint>
+    </xacro:if>
+    <xacro:if value="${gripper_name == ''}">
+      <link name="${prefix}tcp"/>
+      <joint name="${prefix}tcp_joint" type="fixed">
+        <parent link="${prefix}tool0"/>
+        <child link="${prefix}tcp"/>
+        <origin rpy="0 0 0" xyz="0 0 0"/>
+      </joint>
     </xacro:if>
   </xacro:macro>
 </robot>

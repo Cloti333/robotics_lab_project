@@ -27,15 +27,9 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 import launch
-from launch.substitutions import (
-    Command,
-    FindExecutable,
-    LaunchConfiguration,
-    PathJoinSubstitution,
-)
-from launch.actions import IncludeLaunchDescription, RegisterEventHandler, ExecuteProcess
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
+from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.event_handlers import OnProcessExit
 from ament_index_python.packages import get_package_share_directory
 import launch_ros
 import os
@@ -47,7 +41,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             [os.path.join(get_package_share_directory("ros_gz_sim"), "launch"), "/gz_sim.launch.py"]
         ),
-        launch_arguments={'gz_args': '-r -v1'}.items() 
+        launch_arguments={'gz_args': '-v1'}.items()
     )
 
     pkg_share = launch_ros.substitutions.FindPackageShare(
@@ -93,6 +87,12 @@ def generate_launch_description():
         parameters=[robot_description_param],
     )
 
+    joint_state_publisher_gui_node = launch_ros.actions.Node(
+        package="joint_state_publisher_gui",
+        executable="joint_state_publisher_gui",
+        parameters=[robot_description_param],
+    )
+
     rviz_node = launch_ros.actions.Node(
         package="rviz2",
         executable="rviz2",
@@ -115,42 +115,11 @@ def generate_launch_description():
         output="both"
     )
 
-    # Load Controllers
-    joint_state_controller = ExecuteProcess(
-        cmd=['ros2', 'control', 'load_controller', '--set-state', 'active', 'joint_state_broadcaster'],
-        output="screen"
-    )
-
-    robotiq_controller = ExecuteProcess(
-        cmd=['ros2', 'control', 'load_controller', '--set-state', 'active', 'robotiq_gripper_controller'],
-        output="screen"
-    )
-
-    # activation_controller = ExecuteProcess(
-    #     cmd=['ros2', 'control', 'load_controller', '--set-state', 'active', 'robotiq_activation_controller'],
-    #     output="screen"
-    # )
-
-    load_joint_state_controller = RegisterEventHandler(
-        event_handler=OnProcessExit(
-            target_action=spawn_robot_node,
-            on_exit=[joint_state_controller]
-        )
-    )
-
-    load_robotiq_controller = RegisterEventHandler(
-        event_handler=OnProcessExit(
-            target_action=joint_state_controller,
-            on_exit=[robotiq_controller]
-        )
-    )
-
     nodes = [
         ign_gazebo_node,
         robot_state_publisher_node,
+        joint_state_publisher_gui_node,
         spawn_robot_node,
-        load_joint_state_controller,
-        load_robotiq_controller,
         rviz_node,
     ]
 

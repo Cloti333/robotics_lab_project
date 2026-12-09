@@ -11,7 +11,6 @@ from launch_ros.actions import Node
 from launch.event_handlers import OnProcessExit
 from ament_index_python.packages import get_package_share_directory
 from launch.conditions import IfCondition
-from moveit_configs_utils import MoveItConfigsBuilder
 
 import rclpy.logging
 logger = rclpy.logging.get_logger("multi_kuka_bringup.launch")
@@ -24,9 +23,29 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             [os.path.join(get_package_share_directory("ros_gz_sim"), "launch"), "/gz_sim.launch.py"]
         ),
-        launch_arguments={'gz_args': [world, ' -r -v1']}.items()
+        launch_arguments={'gz_args': [world, ' -v1']}.items()
     )
     ld.add_action(ign_gazebo_node)
+
+    vision_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                get_package_share_directory("kuka_vision"),
+                "launch/cube_vision.launch.py",
+            )
+        )
+    )
+    ld.add_action(vision_launch)
+
+    cube_sdf = os.path.join(
+        get_package_share_directory("kuka_gazebo"), "models/red_cube/model.sdf"
+    )
+    ld.add_action(Node(
+        package="ros_gz_sim",
+        executable="create",
+        arguments=["-file", cube_sdf, "-name", "red_cube", "-x", "0.9", "-y", "0.35", "-z", "0.02"],
+        output="both",
+    ))
 
     robot_list = [
         {"robot_name": "arm_1", "gripper_name": "", "x": "-2.0", "y": "0.0", "yaw": "0.0"},
@@ -43,6 +62,8 @@ def generate_launch_description():
             ),
             launch_arguments={
                 'ign_gz': 'False',
+                'use_ros2_control': 'false',  # one controller stack per robot is not set up
+                'run_pick': 'false',
                 'use_sim_time': 'True',
                 'robot_name': robot["robot_name"],
                 'namespace': robot["robot_name"],

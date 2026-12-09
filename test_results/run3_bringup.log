@@ -1,0 +1,231 @@
+[INFO] [launch]: All log files can be found below /home/user/.ros/log/2026-12-09-09-19-02-845048-clotilde-HP-ProBook-4057
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign gazebo-1]: process started with pid [4059]
+[INFO] [parameter_bridge-2]: process started with pid [4062]
+[INFO] [create-3]: process started with pid [4064]
+[INFO] [parameter_bridge-4]: process started with pid [4066]
+[INFO] [detect_cube-5]: process started with pid [4068]
+[INFO] [detect_gripper-6]: process started with pid [4070]
+[INFO] [robot_state_publisher-7]: process started with pid [4072]
+[INFO] [create-8]: process started with pid [4074]
+[INFO] [parameter_bridge-9]: process started with pid [4076]
+[INFO] [cartesian_planner-10]: process started with pid [4078]
+[INFO] [pick_cube-11]: process started with pid [4080]
+[create-8] [INFO] [1796807943.373873295] [ros_gz_sim]: Requesting list of world names.
+[create-3] [INFO] [1796807943.398134104] [ros_gz_sim]: Requesting list of world names.
+[robot_state_publisher-7] [INFO] [1796807943.418364761] [robot_state_publisher]: got segment base
+[robot_state_publisher-7] [INFO] [1796807943.418521084] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-7] [INFO] [1796807943.418529883] [robot_state_publisher]: got segment flange
+[robot_state_publisher-7] [INFO] [1796807943.418534078] [robot_state_publisher]: got segment link_1
+[robot_state_publisher-7] [INFO] [1796807943.418538056] [robot_state_publisher]: got segment link_2
+[robot_state_publisher-7] [INFO] [1796807943.418541607] [robot_state_publisher]: got segment link_3
+[robot_state_publisher-7] [INFO] [1796807943.418544848] [robot_state_publisher]: got segment link_4
+[robot_state_publisher-7] [INFO] [1796807943.418547877] [robot_state_publisher]: got segment link_5
+[robot_state_publisher-7] [INFO] [1796807943.418550953] [robot_state_publisher]: got segment link_6
+[robot_state_publisher-7] [INFO] [1796807943.418554458] [robot_state_publisher]: got segment robotiq_85_base_link
+[robot_state_publisher-7] [INFO] [1796807943.418558464] [robot_state_publisher]: got segment robotiq_85_left_finger_link
+[robot_state_publisher-7] [INFO] [1796807943.418561725] [robot_state_publisher]: got segment robotiq_85_left_finger_tip_link
+[robot_state_publisher-7] [INFO] [1796807943.418565049] [robot_state_publisher]: got segment robotiq_85_left_inner_knuckle_link
+[robot_state_publisher-7] [INFO] [1796807943.418568887] [robot_state_publisher]: got segment robotiq_85_left_knuckle_link
+[robot_state_publisher-7] [INFO] [1796807943.418572324] [robot_state_publisher]: got segment robotiq_85_right_finger_link
+[robot_state_publisher-7] [INFO] [1796807943.418575458] [robot_state_publisher]: got segment robotiq_85_right_finger_tip_link
+[robot_state_publisher-7] [INFO] [1796807943.418578961] [robot_state_publisher]: got segment robotiq_85_right_inner_knuckle_link
+[robot_state_publisher-7] [INFO] [1796807943.418582260] [robot_state_publisher]: got segment robotiq_85_right_knuckle_link
+[robot_state_publisher-7] [INFO] [1796807943.418585326] [robot_state_publisher]: got segment tcp
+[robot_state_publisher-7] [INFO] [1796807943.418588635] [robot_state_publisher]: got segment tool0
+[robot_state_publisher-7] [INFO] [1796807943.418591945] [robot_state_publisher]: got segment world
+[parameter_bridge-9] [INFO] [1796807943.429668602] [gripper_attach_bridge]: Creating ROS->GZ Bridge: [/gripper/attach (std_msgs/msg/Empty) -> /gripper/attach (ignition.msgs.Empty)] (Lazy 0)
+[parameter_bridge-9] [INFO] [1796807943.432143231] [gripper_attach_bridge]: Creating ROS->GZ Bridge: [/gripper/detach (std_msgs/msg/Empty) -> /gripper/detach (ignition.msgs.Empty)] (Lazy 0)
+[parameter_bridge-9] [INFO] [1796807943.432939170] [gripper_attach_bridge]: Creating GZ->ROS Bridge: [/gripper/attach_state (ignition.msgs.StringMsg) -> /gripper/attach_state (std_msgs/msg/String)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796807943.447222013] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image (ignition.msgs.Image) -> /world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796807943.450487990] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/depth_image (ignition.msgs.Image) -> /world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/depth_image (sensor_msgs/msg/Image)] (Lazy 0)
+[cartesian_planner-10] [INFO] [1796807943.459176356] [cartesian_planner]: Cartesian planner ready: 6 joints, base_link -> tcp
+[parameter_bridge-2] [INFO] [1796807943.461681599] [clock_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[ign gazebo-1] QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-user'
+[pick_cube-11] [INFO] [1796807943.891262930] [pick_cube]: Waiting for joint states, planner and gripper action servers
+[create-8] [INFO] [1796807944.050502624] [ros_gz_sim]: Waiting messages on topic [/robot_description].
+[create-8] [INFO] [1796807944.249438298] [ros_gz_sim]: Requested creation of entity.
+[create-8] [INFO] [1796807944.249577514] [ros_gz_sim]: OK creation of entity.
+[create-3] [INFO] [1796807944.251210941] [ros_gz_sim]: Requested creation of entity.
+[create-3] [INFO] [1796807944.251362230] [ros_gz_sim]: OK creation of entity.
+[detect_gripper-6] [INFO] [1796807944.253839186] [gripper_detector]: Tracking the gripper from RGB-D; publishing positions on /gripper/position
+[detect_cube-5] [INFO] [1796807944.267035255] [cube_detector]: Publishing cube positions on /cube/position
+[INFO] [create-8]: process has finished cleanly [pid 4074]
+[INFO] [create-3]: process has finished cleanly [pid 4064]
+[INFO] [spawner-12]: process started with pid [4262]
+[spawner-12] [INFO] [1796807945.090774074] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[ign gazebo-1] libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+[ign gazebo-1] 
+[ign gazebo-1] libEGL warning: failed to open /dev/dri/card1: Permission denied
+[ign gazebo-1] 
+[ign gazebo-1] [INFO] [1796807945.822013736] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1796807945.822070507] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[ign gazebo-1] [ERROR] [1796807946.368003443] [gz_ros2_control]: robot_state_publisher service not available, waiting again...
+[ign gazebo-1] [INFO] [1796807946.843317008] [gz_ros2_control]: connected to service!! robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1796807946.844690938] [gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1796807946.847467114] [gz_ros2_control]: [gz_ros2_control] Fixed joint ['world-base_link'] (Entity='71') is skipped.
+[ign gazebo-1] [INFO] [1796807946.856091989] [gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1796807946.856241896] [gz_ros2_control]: Loading joint: joint_1
+[ign gazebo-1] [INFO] [1796807946.856266049] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856279660] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856309718] [gz_ros2_control]: 			 found initial value: 0.000000
+[ign gazebo-1] [INFO] [1796807946.856325715] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856338848] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856349424] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856361228] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856395949] [gz_ros2_control]: Loading joint: joint_2
+[ign gazebo-1] [INFO] [1796807946.856413145] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856427094] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856442599] [gz_ros2_control]: 			 found initial value: -1.570800
+[ign gazebo-1] [INFO] [1796807946.856457494] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856471083] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856480571] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856488258] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856507594] [gz_ros2_control]: Loading joint: joint_3
+[ign gazebo-1] [INFO] [1796807946.856517719] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856527011] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856534629] [gz_ros2_control]: 			 found initial value: 1.570800
+[ign gazebo-1] [INFO] [1796807946.856545818] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856558926] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856573378] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856585156] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856606441] [gz_ros2_control]: Loading joint: joint_4
+[ign gazebo-1] [INFO] [1796807946.856617831] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856629597] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856639225] [gz_ros2_control]: 			 found initial value: 0.000000
+[ign gazebo-1] [INFO] [1796807946.856648109] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856655933] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856663073] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856671178] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856689911] [gz_ros2_control]: Loading joint: joint_5
+[ign gazebo-1] [INFO] [1796807946.856702364] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856714369] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856726019] [gz_ros2_control]: 			 found initial value: 1.570800
+[ign gazebo-1] [INFO] [1796807946.856738004] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856746054] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856753093] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856760089] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856776325] [gz_ros2_control]: Loading joint: joint_6
+[ign gazebo-1] [INFO] [1796807946.856785129] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856792433] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856799888] [gz_ros2_control]: 			 found initial value: 0.000000
+[ign gazebo-1] [INFO] [1796807946.856809009] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856818035] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856825412] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856832833] [gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1796807946.856850742] [gz_ros2_control]: Loading joint: robotiq_85_left_knuckle_joint
+[ign gazebo-1] [INFO] [1796807946.856865687] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.856878576] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856886353] [gz_ros2_control]: 			 found initial value: 0.000000
+[ign gazebo-1] [INFO] [1796807946.856894903] [gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1796807946.856902324] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.856909580] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.856926461] [gz_ros2_control]: Loading joint: robotiq_85_right_knuckle_joint
+[ign gazebo-1] [INFO] [1796807946.856941160] [gz_ros2_control]: Joint 'robotiq_85_right_knuckle_joint'is mimicking joint 'robotiq_85_left_knuckle_joint' with multiplier: -1
+[ign gazebo-1] [INFO] [1796807946.857016999] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.857025208] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.857033254] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.857045765] [gz_ros2_control]: Loading joint: robotiq_85_left_inner_knuckle_joint
+[ign gazebo-1] [INFO] [1796807946.857057229] [gz_ros2_control]: Joint 'robotiq_85_left_inner_knuckle_joint'is mimicking joint 'robotiq_85_left_knuckle_joint' with multiplier: 1
+[ign gazebo-1] [INFO] [1796807946.857065723] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.857074864] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.857086824] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.857103327] [gz_ros2_control]: Loading joint: robotiq_85_right_inner_knuckle_joint
+[ign gazebo-1] [INFO] [1796807946.857118418] [gz_ros2_control]: Joint 'robotiq_85_right_inner_knuckle_joint'is mimicking joint 'robotiq_85_left_knuckle_joint' with multiplier: -1
+[ign gazebo-1] [INFO] [1796807946.857130310] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.857141244] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.857152191] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.857169813] [gz_ros2_control]: Loading joint: robotiq_85_left_finger_tip_joint
+[ign gazebo-1] [INFO] [1796807946.857184554] [gz_ros2_control]: Joint 'robotiq_85_left_finger_tip_joint'is mimicking joint 'robotiq_85_left_knuckle_joint' with multiplier: -1
+[ign gazebo-1] [INFO] [1796807946.857196953] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.857208418] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.857283692] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.857303939] [gz_ros2_control]: Loading joint: robotiq_85_right_finger_tip_joint
+[ign gazebo-1] [INFO] [1796807946.857318600] [gz_ros2_control]: Joint 'robotiq_85_right_finger_tip_joint'is mimicking joint 'robotiq_85_left_knuckle_joint' with multiplier: 1
+[ign gazebo-1] [INFO] [1796807946.857328850] [gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1796807946.857341098] [gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1796807946.857349524] [gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1796807946.857546323] [resource_manager]: Initialize hardware 'KukaKR70System' 
+[ign gazebo-1] [WARN] [1796807946.857623472] [gz_ros2_control]: The ign_ros2_control plugin got renamed to gz_ros2_control.
+[ign gazebo-1] Update the <ros2_control> tag and gazebo plugin to
+[ign gazebo-1] <hardware>
+[ign gazebo-1]   <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+[ign gazebo-1] </hardware>
+[ign gazebo-1] <gazebo>
+[ign gazebo-1]   <plugin filename="gz_ros2_control-system"name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+[ign gazebo-1]     ...
+[ign gazebo-1]   </plugin>
+[ign gazebo-1] </gazebo>
+[ign gazebo-1] [INFO] [1796807946.857729486] [resource_manager]: Successful initialization of hardware 'KukaKR70System'
+[ign gazebo-1] [INFO] [1796807946.857819097] [resource_manager]: 'configure' hardware 'KukaKR70System' 
+[ign gazebo-1] [INFO] [1796807946.857828201] [gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1796807946.857849012] [resource_manager]: Successful 'configure' of hardware 'KukaKR70System'
+[ign gazebo-1] [INFO] [1796807946.857869040] [resource_manager]: 'activate' hardware 'KukaKR70System' 
+[ign gazebo-1] [INFO] [1796807946.857885399] [resource_manager]: Successful 'activate' of hardware 'KukaKR70System'
+[ign gazebo-1] [INFO] [1796807946.857905129] [gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [INFO] [1796807947.099254857] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-12] [INFO] [1796807947.120415786] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[pick_cube-11] [INFO] [1796807947.202414970] [pick_cube]: Detachable joint: attached
+[ign gazebo-1] [INFO] [1796807947.204603947] [controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1796807947.205016295] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[ign gazebo-1] [INFO] [1796807947.227943553] [controller_manager]: Loading controller 'arm_controller'
+[spawner-12] [INFO] [1796807947.304177847] [spawner_joint_state_broadcaster]: [94mLoaded [1marm_controller[0m
+[ign gazebo-1] [INFO] [1796807947.304828763] [controller_manager]: Configuring controller 'arm_controller'
+[ign gazebo-1] [INFO] [1796807947.332370550] [arm_controller]: Computed-torque controller configured on 6 joints (8 segments)
+[ign gazebo-1] libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+[ign gazebo-1] 
+[ign gazebo-1] libEGL warning: failed to open /dev/dri/card1: Permission denied
+[ign gazebo-1] 
+[ign gazebo-1] [INFO] [1796807947.337362698] [controller_manager]: Loading controller 'gripper_controller'
+[spawner-12] [INFO] [1796807947.362438014] [spawner_joint_state_broadcaster]: [94mLoaded [1mgripper_controller[0m
+[ign gazebo-1] [INFO] [1796807947.363162142] [controller_manager]: Configuring controller 'gripper_controller'
+[ign gazebo-1] [INFO] [1796807947.364239858] [gripper_controller]: Action status changes will be monitored at 20.000000 Hz.
+[ign gazebo-1] [INFO] [1796807947.489686919] [arm_controller]: Holding the current configuration
+[spawner-12] [INFO] [1796807947.504696557] [spawner_joint_state_broadcaster]: [92mConfigured and activated all the parsed controllers list : ['joint_state_broadcaster', 'arm_controller', 'gripper_controller']![0m
+[INFO] [spawner-12]: process has finished cleanly [pid 4262]
+[detect_cube-5] [INFO] [1796807948.420117968] [cube_detector]: Cube localization method: plane
+[detect_cube-5] [INFO] [1796807948.518197694] [cube_detector]: Cube localization method: depth
+[pick_cube-11] [INFO] [1796807949.707982940] [pick_cube]: Releasing the startup attachment of the cube
+[parameter_bridge-9] [INFO] [1796807949.708534904] [gripper_attach_bridge]: Passing message from ROS std_msgs/msg/Empty to Gazebo gz.msgs.Empty (showing msg only once per type)
+[pick_cube-11] [INFO] [1796807949.715471711] [pick_cube]: Detachable joint: detached
+[pick_cube-11] [INFO] [1796807949.813027001] [pick_cube]: [home] moving TCP to (1.210, 0.000, 1.190)
+[cartesian_planner-10] [INFO] [1796807950.002146172] [cartesian_planner]: Executing a 0.005 m / 1.57 rad Cartesian move in 7.36 s (737 samples)
+[ign gazebo-1] [INFO] [1796807950.006111911] [arm_controller]: New trajectory: 737 points, 7.36 s
+[INFO] [ign-13]: process started with pid [4492]
+[ign-13] data: true
+[ign-13] 
+[INFO] [ign-13]: process has finished cleanly [pid 4492]
+[cartesian_planner-10] [INFO] [1796807972.800363815] [cartesian_planner]: Move finished: reached (position error 0.0001 m, orientation error 0.0003 rad)
+[pick_cube-11] [INFO] [1796807972.827207112] [pick_cube]: [home] reached: position error 0.1 mm, orientation error 0.02 deg
+[pick_cube-11] [INFO] [1796807974.139841911] [pick_cube]: Cube (vision, base frame): [0.9033, 0.3495, 0.0215]
+[pick_cube-11] [INFO] [1796807974.140474426] [pick_cube]: [open] gripper to 0.00 rad
+[ign gazebo-1] [INFO] [1796807974.141669015] [gripper_controller]: Received & accepted new action goal
+[pick_cube-11] [INFO] [1796807974.207415255] [pick_cube]: [open] gripper at 0.000 rad (stalled=False, reached=True)
+[pick_cube-11] [INFO] [1796807974.210097715] [pick_cube]: [pre-grasp] moving TCP to (0.903, 0.349, 0.221)
+[cartesian_planner-10] [INFO] [1796807974.636879203] [cartesian_planner]: Executing a 1.074 m / 0.00 rad Cartesian move in 13.43 s (1344 samples)
+[ign gazebo-1] [INFO] [1796807974.641366199] [arm_controller]: New trajectory: 1344 points, 13.43 s
+[cartesian_planner-10] [INFO] [1796808015.811962221] [cartesian_planner]: Move finished: reached (position error 0.0001 m, orientation error 0.0003 rad)
+[pick_cube-11] [INFO] [1796808015.833561006] [pick_cube]: [pre-grasp] reached: position error 0.1 mm, orientation error 0.02 deg
+[pick_cube-11] [INFO] [1796808017.241559722] [pick_cube]: Gripper vision [0.9065, 0.348, 0.2225] vs kinematics [0.9033, 0.3495, 0.2214]: xy bias 3.5 mm
+[pick_cube-11] [INFO] [1796808017.246308029] [pick_cube]: [align] moving TCP to (0.900, 0.351, 0.221)
+[cartesian_planner-10] [INFO] [1796808017.274711913] [cartesian_planner]: Executing a 0.004 m / 0.00 rad Cartesian move in 1.00 s (101 samples)
+[ign gazebo-1] [INFO] [1796808017.275853031] [arm_controller]: New trajectory: 101 points, 1.00 s
+[cartesian_planner-10] [INFO] [1796808021.945210957] [cartesian_planner]: Move finished: reached (position error 0.0001 m, orientation error 0.0003 rad)
+[pick_cube-11] [INFO] [1796808021.954787250] [pick_cube]: [align] reached: position error 0.1 mm, orientation error 0.02 deg
+[pick_cube-11] [INFO] [1796808021.958011808] [pick_cube]: [descend] moving TCP to (0.900, 0.351, 0.021)
+[cartesian_planner-10] [INFO] [1796808022.092922458] [cartesian_planner]: Executing a 0.200 m / 0.00 rad Cartesian move in 4.00 s (401 samples)
+[ign gazebo-1] [INFO] [1796808022.095388450] [arm_controller]: New trajectory: 401 points, 4.00 s
+[cartesian_planner-10] [INFO] [1796808035.499386694] [cartesian_planner]: Move finished: reached (position error 0.0000 m, orientation error 0.0001 rad)
+[pick_cube-11] [INFO] [1796808035.509782806] [pick_cube]: [descend] reached: position error 0.0 mm, orientation error 0.01 deg
+[pick_cube-11] [INFO] [1796808035.512130791] [pick_cube]: [close] gripper to 0.45 rad
+[ign gazebo-1] [INFO] [1796808035.512665351] [gripper_controller]: Received & accepted new action goal
+[pick_cube-11] [INFO] [1796808038.672818350] [pick_cube]: [close] gripper at 0.430 rad (stalled=False, reached=True)
+[pick_cube-11] [INFO] [1796808038.673388394] [pick_cube]: Attaching the cube (detachable joint)
+[pick_cube-11] [INFO] [1796808038.681440684] [pick_cube]: Detachable joint: attached
+[pick_cube-11] [INFO] [1796808039.178031828] [pick_cube]: [lift] moving TCP to (0.900, 0.351, 0.271)
+[cartesian_planner-10] [INFO] [1796808039.319714784] [cartesian_planner]: Executing a 0.245 m / 0.09 rad Cartesian move in 4.00 s (401 samples)
+[ign gazebo-1] [INFO] [1796808039.321125303] [arm_controller]: New trajectory: 401 points, 4.00 s
+[cartesian_planner-10] [INFO] [1796808052.877995712] [cartesian_planner]: Move finished: reached (position error 0.0001 m, orientation error 0.0005 rad)
+[pick_cube-11] [INFO] [1796808052.890913083] [pick_cube]: [lift] reached: position error 0.1 mm, orientation error 0.03 deg
+[pick_cube-11] [INFO] [1796808054.597493019] [pick_cube]: PICK RESULT: SUCCESS (cube raised 245 mm, 7 mm from the TCP)
+[INFO] [pick_cube-11]: process has finished cleanly [pid 4080]

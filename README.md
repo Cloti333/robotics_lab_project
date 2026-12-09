@@ -2,14 +2,13 @@
 
 ## Overview
 
-**KUKA-ROS2** is a repository for integrating a KUKA robotic arm with ROS 2 Humble using **Ignition Gazebo** for simulation and MoveIt 2 for motion planning. This project aims to provide a comprehensive setup for simulating and controlling a KUKA robot in a ROS 2 environment.
+**KUKA-ROS2** integrates a KUKA robotic arm with ROS 2 Humble and Ignition Gazebo.
 This repository does not contain Hardare Integration.
 
 ## Features
 
-- **KUKA Robot Simulation**: Set up and control a KUKA robotic arm within Ignition Gazebo Fortress.
+- **KUKA Robot Simulation**: View the KUKA arm and Robotiq gripper in Ignition Gazebo Fortress.
 - **ROS 2 Integration**: Utilizes ROS 2 Humble for communication and control.
-- **MoveIt 2 Integration**: Employs MoveIt 2 for advanced motion planning and execution.
 - **Robotiq Grippers**: It has Robotiq 2f-85 and 2f-140 integrated to it.
 - **Documentation**: Includes configuration files, launch scripts, and example code to get started quickly.
 
@@ -18,7 +17,6 @@ This repository does not contain Hardare Integration.
 Before you begin, ensure you have met the following requirements:
 
 - **ROS 2 Humble**: Follow the [official ROS 2 installation guide](https://docs.ros.org/en/humble/Installation.html) to install ROS 2 Humble.
-- **MoveIt 2**: Install MoveIt 2 for ROS 2.
 
 ## Installation
 
@@ -35,9 +33,8 @@ Before you begin, ensure you have met the following requirements:
 
     ```bash
     sudo apt-get update
-    sudo apt-get install ros-humble-moveit
     sudo apt-get install ros-humble-gz
-    sudo apt-get install ros-humble-ign-ros2-control
+    sudo apt-get install ros-humble-cv-bridge ros-humble-ros-gz-bridge ros-humble-message-filters python3-opencv
     ```
 
 3. **Build the Workspace**
@@ -55,54 +52,88 @@ Before you begin, ensure you have met the following requirements:
     source install/setup.bash
     ```
 
+## Packages
+
+| Package | Contents |
+|---|---|
+| `kuka_description` | KR70 R2100 URDF, Robotiq gripper mount, `tcp` frame, ros2_control + Gazebo plugins (`kr70_r2100_ros2_control.xacro`) |
+| `kuka_gazebo` | World (table, RGB-D camera), red cube, bringup launch files |
+| `kuka_vision` | Markerless vision: `/cube/position` and `/gripper/position` from the RGB-D camera |
+| `kuka_control` | `kuka_control/ComputedTorqueController` (ros2_control effort controller plugin, KDL inverse dynamics) and `cartesian_planner` (action server `/move_to_pose`) |
+| `kuka_interfaces` | `MoveToPose.action` |
+| `kuka_task` | `pick_cube`: open, approach, close, lift sequence driven by vision |
+
+Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-control`, `ros-humble-ros2-controllers`, `ros-humble-kdl-parser`, `ros-humble-realtime-tools`. Gazebo Fortress 6.15 or newer is needed for the detachable-joint attach topic (`ign gazebo --version`).
+
 ## Usage
 
-1. Launch Kuka
-
-    ![Kuka in Fortress](./readme_data/kuka_gazebo_ign.png)
-
-    To launch the KUKA robot simulation, use the following commands:
-    ```bash
-    ros2 launch kuka_gazebo kuka_bringup.launch.py \
-        'ign_gz:=True' \
-        'use_sime_time:=True' \
-        'robot_name:=kuka_arm' \
-        'namespace:=""' \
-        'gripper_name:=""' \
-        'position_x:=0.0' \
-        'position_y:=0.0' \
-        'orientation_yaw:=0.0'
-    ```
-    **Launch Parameter Definitions**:
-    - ign_gz (Optional): To launch Gazebo [default: 'True']
-    - use_sime_time (Optional): Use simulator time [default: 'True']
-    - robot_name (Optional): Name of the robot [default: 'kuka_arm']
-    - namespace (Optional): Namespace for the robot [default: '']
-    - gripper_name (Optional): Name of gripper to use [default: ''] Options=("", "robotiq_2f_85", "robotiq_2f_140")
-    - position_x (Optional): X position to spawn the robot [default: '0.0']
-    - position_y (Optional): Y position to spawn the robot [default: '0.0']
-    - orientation_yaw (Optional): Yaw angle to spawn robot [default: '0.0']
-
-2. Launch Multiple Kuka
-
-    ![Multiple Kuka in Fortress](./readme_data/multi_kuka_ign.png)
-
-    To launch multiple KUKA robots simulation, firstly modify `robot_list` in [multi_kuka_bringup.launch.py](./kuka_gazebo/launch/multi_kuka_bringup.launch.py) and then launch the file using:
+1. Launch the whole pick
 
     ```bash
-    ros2 launch kuka_gazebo multi_kuka_bringup.launch.py
+    ros2 launch kuka_gazebo kuka_bringup.launch.py
     ```
 
-3. Control Kuka (Python)
+    Gazebo starts paused, the controllers are loaded, and after `unpause_delay` seconds the simulation is unpaused so the effort controller holds the arm from the first physics step. The `pick_cube` node then runs the sequence and prints `PICK RESULT: SUCCESS` or `FAILURE`.
 
-    ![Kuka Control Python](./readme_data/kuka_control.gif)
+    Main launch arguments:
+    - `cube_x`, `cube_y`, `cube_z`: red cube spawn position [defaults: 0.9, 0.35, 0.02]
+    - `position_x`, `position_y`, `orientation_yaw`: robot spawn pose
+    - `gripper_name`: `robotiq_2f_85` (default, needed for the pick), `robotiq_2f_140` or `''`
+    - `run_pick` (true): run the pick node; set false to drive `/move_to_pose` yourself
+    - `auto_start` (true), `unpause_delay` (4.0 s)
+    - `time_law` (`quintic` or `trapezoidal`), `max_linear_speed` (0.15 m/s)
+    - `visual_correction` (true): correct the grasp with the camera-measured gripper position
+    - `use_detachable_joint` (true): weld the cube to the gripper after closing
+    - `tcp_offset` (0.135 m): gripper base to finger-pad center
+    - `use_ros2_control` (true): set false to only display the robot
 
-    To control the robot, Action server has been set up as `/Move`. To send the commands to the robot refer and/or execute [action_helper.py:main](./kuka_control/control_scripts/scripts/action_helper.py)
+2. Vision topics
 
     ```bash
-    cd kuka_control/control_scripts/scripts
-    python3 action_helper.py
+    ros2 topic echo /cube/position      # geometry_msgs/PointStamped, world frame
+    ros2 topic echo /gripper/position   # geometry_msgs/PointStamped, world frame
+    ros2 run rqt_image_view rqt_image_view /cube/debug_image
     ```
+
+    - Cube: HSV threshold of the red hue band, largest blob, then the blob pixels are back-projected with the depth image; the top face (points within 6 mm of the highest point) gives the cube center (top-face median minus half the cube size). Without depth it falls back to intersecting the blob-centroid ray with the plane z = 0.02.
+    - Gripper center: low-saturation (gray/black Robotiq) pixels are back-projected with depth, the connected component farthest from the robot base is kept, and the median of its lowest 3 cm (the fingertips, since the gripper points down) raised by `tip_to_center` gives the point between the finger pads.
+
+    The camera pose and field of view in `kuka_vision/launch/cube_vision.launch.py` must match the camera in `kuka_gazebo/world/empty_world.sdf`.
+
+3. Effort control
+
+    `arm_controller` is a ros2_control controller plugin claiming the `effort` command interfaces of joint_1..joint_6 and running at 1 kHz inside the controller manager. Control law (joint-space inverse dynamics, KDL `ChainDynParam`):
+
+    ```
+    tau = M(q) (qdd_d + Kd (qd_d - qd) + Kp (q_d - q)) + C(q, qd) qd + g(q)
+    ```
+
+    Gains are in `kuka_control/config/controllers.yaml` (Kp = 400, Kd = 40, i.e. critically damped error dynamics with wn = 20 rad/s). The reference is a `trajectory_msgs/JointTrajectory` on `/arm_controller/joint_trajectory`, interpolated with quintic Hermite polynomials. Tracking data for plots is published on `/arm_controller/state` (`desired`, `actual`, `error`, applied torque in `actual.effort`):
+
+    ```bash
+    ros2 run plotjuggler plotjuggler   # e.g. /arm_controller/state/error/positions[*]
+    ```
+
+    The gripper uses `position_controllers/GripperActionController` (`/gripper_controller/gripper_cmd`); the other finger joints follow through ign_ros2_control mimic joints.
+
+4. Cartesian planning
+
+    `cartesian_planner` offers the `/move_to_pose` action (`kuka_interfaces/action/MoveToPose`). It plans a straight line for the TCP with SLERP orientation and a quintic (or trapezoidal) time law, converts every 10 ms sample with KDL IK (`q`), the Jacobian (`qd = J^-1 v`) and the Jacobian derivative (`qdd = J^-1 (a - Jdot qd)`), and sends the joint trajectory to the controller. Feedback and result report the TCP error from forward kinematics. The planned path is on `/cartesian_planner/planned_path` (nav_msgs/Path) for RViz. Example:
+
+    ```bash
+    ros2 action send_goal /move_to_pose kuka_interfaces/action/MoveToPose \
+      "{target: {header: {frame_id: base_link}, pose: {position: {x: 1.0, y: 0.2, z: 0.4}, orientation: {x: 0.7071, y: 0.7071, z: 0.0, w: 0.0}}}, duration: 0.0}" --feedback
+    ```
+
+5. Pick sequence (`kuka_task/pick_cube`)
+
+    home pose, read the cube from vision (1 s median), open the gripper, move 20 cm above the cube, visual correction (kinematic TCP vs `/gripper/position`, applied only below 3 cm), descend, close, attach (detachable joint), lift 25 cm. Success = the cube seen by the camera rose by at least half the lift and lies within 6 cm of the TCP.
+
+    Note on the detachable joint: Fortress releases up to 6.17 attach the cube to `link_6` as soon as the simulation starts (no `initial_attach` option), so the pick node detaches it once at startup and attaches it again after closing the fingers.
+
+6. Launch Multiple Kuka
+
+    Modify `robot_list` in [multi_kuka_bringup.launch.py](./kuka_gazebo/launch/multi_kuka_bringup.launch.py) and run `ros2 launch kuka_gazebo multi_kuka_bringup.launch.py`. These robots are spawned without controllers.
 
 ## Changelog
 
@@ -116,12 +147,8 @@ This project is licensed under the Apache 2.0 License. See the [LICENSE](./LICEN
 ## Acknowledgements
 - The **URDF model** for the KUKA robot was taken from the [kuka_robot_descriptions repository](https://github.com/kroshu/kuka_robot_descriptions). Specifically, it is located in `kuka_robot_descriptions/kuka_iontec_support/urdf/`. 
 - The **descriptions of Robotiq grippers** were taken from the [PickNik Robotics' GitHub repository](https://github.com/PickNikRobotics/ros2_robotiq_gripper/tree/main).
-- The **functionality to control the robot via Actions** was borrowed from the following repositories:
-  - [ros2_RobotSimulation](https://github.com/IFRA-Cranfield/ros2_RobotSimulation/tree/humble) by IFRA-Cranfield.
-  - [ros2_SimRealRobotControl](https://github.com/IFRA-Cranfield/ros2_SimRealRobotControl) by IFRA-Cranfield.
 - [ROS 2](https://index.ros.org/doc/ros2/) for the framework and tools supporting robot development.
 - [Gazebo](https://gazebosim.org/docs/latest/getstarted/) for the simulation environment.
-- [MoveIt 2](https://moveit.picknik.ai/humble/index.html) for motion planning and control.
 
 
 Thank you to the original authors for providing these valuable resources.

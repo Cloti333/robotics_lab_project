@@ -1,0 +1,47 @@
+# Loaded by the ign_ros2_control Gazebo plugin. The "/**" wildcard lets the same file
+# serve a namespaced robot (e.g. /arm_1/controller_manager).
+/**/controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz, matches the 2 ms physics step of the world
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_controller:
+      type: kuka_control/ComputedTorqueController
+
+    gripper_controller:
+      type: position_controllers/GripperActionController
+
+/**/arm_controller:
+  ros__parameters:
+    joints:
+      - joint_1
+      - joint_2
+      - joint_3
+      - joint_4
+      - joint_5
+      - joint_6
+    base_link: base_link
+    tip_link: tcp
+    # Outer PD loop of the computed-torque law, per joint:
+    #   tau = M(q) (qdd_d + Kd (qd_d - qd) + Kp (q_d - q)) + C(q, qd) qd + g(q)
+    # Kp = wn^2, Kd = 2 wn (critically damped error dynamics).
+    kp: [400.0, 400.0, 400.0, 400.0, 400.0, 400.0]
+    kd: [40.0, 40.0, 40.0, 40.0, 40.0, 40.0]
+    # Small integral action absorbs model mismatch (gripper fingers, joint friction).
+    ki: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    gravity: [0.0, 0.0, -9.81]
+    # Torque saturation as a fraction of the URDF effort limits.
+    effort_limit_scale: 1.0
+    robot_description_topic: robot_description
+    robot_description_timeout: 20.0
+
+/**/gripper_controller:
+  ros__parameters:
+    joint: robotiq_85_left_knuckle_joint
+    goal_tolerance: 0.02
+    max_effort: 50.0
+    allow_stalling: true
+    stall_velocity_threshold: 0.002
+    stall_timeout: 0.5

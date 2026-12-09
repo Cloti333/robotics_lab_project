@@ -2,21 +2,29 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="kr70_r2100">
   <!-- Import urdf file  -->
   <xacro:include filename="$(find kuka_description)/urdf/kr70_r2100_macro.xacro"/>
+  <xacro:include filename="$(find kuka_description)/urdf/kr70_r2100_ros2_control.xacro"/>
   <!-- Read additional arguments  -->
   <xacro:arg name="prefix" default=""/>
-  <xacro:arg name="robot_name" default="kuka_arm"/>
-  <xacro:arg name="namespace" default=""/>
   <xacro:arg name="gripper_name" default=""/>
-  <xacro:arg name="controller_file" default="$(find kuka_gazebo)/config/kuka_controllers.yaml"/>
-  <xacro:kuka_kr70_r2100_robot prefix="$(arg prefix)" robot_name="$(arg robot_name)" gripper_name="$(arg gripper_name)"/>
+  <!-- Distance from the Robotiq 2F-85 base to the finger-pad center. -->
+  <xacro:arg name="tcp_offset" default="0.135"/>
+  <!-- ros2_control / Gazebo plugins (disabled for plain visualization). -->
+  <xacro:arg name="use_ros2_control" default="false"/>
+  <xacro:arg name="controllers_file" default=""/>
+  <xacro:arg name="namespace" default=""/>
+  <xacro:arg name="grasp_object_model" default="red_cube"/>
+  <xacro:arg name="grasp_object_link" default="cube_link"/>
 
-  <gazebo>
-    <plugin filename="ign_ros2_control-system" name="ign_ros2_control::IgnitionROS2ControlPlugin">
-        <ros>
-          <namespace>$(arg namespace)</namespace>
-        </ros>
-        <parameters>$(arg controller_file)</parameters>
-    </plugin>
-  </gazebo>
+  <xacro:kuka_kr70_r2100_robot prefix="$(arg prefix)" gripper_name="$(arg gripper_name)"
+                               tcp_offset_85="$(arg tcp_offset)"/>
 
+  <xacro:if value="$(arg use_ros2_control)">
+    <xacro:kuka_kr70_ros2_control
+      prefix="$(arg prefix)"
+      gripper_name="$(arg gripper_name)"
+      controllers_file="$(arg controllers_file)"
+      namespace="$(arg namespace)"
+      grasp_object_model="$(arg grasp_object_model)"
+      grasp_object_link="$(arg grasp_object_link)"/>
+  </xacro:if>
 </robot>

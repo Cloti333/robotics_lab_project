@@ -5,11 +5,6 @@
         parent
         *origin">
 
-        <!-- ros2 control include -->
-        <!-- <xacro:include filename="$(find robotiq_description)/urdf/2f_85.ros2_control.xacro" /> -->
-        <!-- if we are simulating or directly communicating with the gripper we need a ros2 control instance -->
-        <!-- <xacro:robotiq_gripper_ros2_control prefix="${prefix}"/> -->
-
         <link name="${prefix}robotiq_85_base_link">
             <visual>
                 <geometry>

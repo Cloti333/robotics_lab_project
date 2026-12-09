@@ -1,0 +1,14 @@
+# Move the tool center point (TCP) along a straight Cartesian line to a target pose.
+# Goal
+geometry_msgs/PoseStamped target   # TCP target; frame_id empty or equal to the base frame
+float64 duration                   # [s]; <= 0 selects it from max_linear_speed
+---
+# Result
+bool success
+string message
+float64 position_error             # [m] final TCP position error (forward kinematics)
+float64 orientation_error          # [rad] final TCP orientation error
+---
+# Feedback
+float64 progress                   # 0..1 along the path
+float64 position_error             # [m] current distance between desired and measured TCP
