@@ -1,0 +1,360 @@
+<?xml version="1.0"?>
+<!--
+  Quadcopter (X configuration, ~470 mm motor-to-motor) built from the CAD parts in
+  meshes/ (converted from the STEP files, units mm -> scale 0.001).
+
+  Frames
+    base_link      centre of the bottom plate, x forward (battery/plate extension), z up
+    arm_<i>        top face of arm i at the motor axis, x radially outward
+    rotor_<i>      propeller hub, spins about z (continuous joint, driven by the
+                   MulticopterMotorModel system)
+    payload_link   centre of the payload tray surface on top of the frame: the
+                   attach point for boxes placed by the KUKA arm
+
+  Rotor layout (same convention as the Gazebo X3 example):
+    rotor_0 front-right  ccw     rotor_2 front-left  cw
+    rotor_3 back-right   cw      rotor_1 back-left   ccw
+
+  Mass budget (kg): body + battery + electronics 0.60, arms 4 x 0.05, motors 4 x 0.055,
+  rotors 4 x 0.002 (prop mass counted in the arm), payload tray 0.04  => total ~1.12 kg without payload.
+  Max thrust 4 x motor_constant x max_rot_velocity^2 = 4 x 8.55e-6 x 1000^2 = 34 N.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- file:// (like kuka_description): Gazebo has no resource path for package:// URIs -->
+  <xacro:property name="mesh_dir" value="file://$(find quadcopter_description)/meshes"/>
+  <xacro:property name="mm" value="0.001"/>
+
+  <!-- Geometry measured on the CAD parts (metres, in base_link) -->
+  <xacro:property name="motor_radius" value="0.2365"/>   <!-- centre to motor axis -->
+  <xacro:property name="arm_top_z" value="0.00677"/>     <!-- arm top face at the motor -->
+  <xacro:property name="arm_root_z" value="0.00177"/>    <!-- arm root tab bottom (on bottom plate) -->
+  <xacro:property name="top_plate_z" value="0.00752"/>
+  <xacro:property name="rotor_z" value="0.024"/>         <!-- motor top above arm top face -->
+  <xacro:property name="tray_size" value="0.11"/>
+  <xacro:property name="tray_thickness" value="0.003"/>
+  <xacro:property name="tray_rim_height" value="0.012"/>
+  <xacro:property name="tray_z" value="${top_plate_z + 0.00075 + tray_thickness / 2}"/>
+
+  <!-- Motor model / controller parameters -->
+  <xacro:property name="motor_constant" value="8.54858e-06"/>
+  <xacro:property name="moment_constant" value="0.016"/>
+  <xacro:property name="max_rot_velocity" value="1000.0"/>
+
+  <xacro:macro name="box_inertial" params="m x y z *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m * (y*y + z*z) / 12}" ixy="0" ixz="0"
+               iyy="${m * (x*x + z*z) / 12}" iyz="0"
+               izz="${m * (x*x + y*y) / 12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_inertial" params="m r h *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m * (3*r*r + h*h) / 12}" ixy="0" ixz="0"
+               iyy="${m * (3*r*r + h*h) / 12}" iyz="0"
+               izz="${m * r * r / 2}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Original colours: front arms red, rear arms white, everything else black -->
+  <material name="quad_arm_red"><color rgba="0.80 0.05 0.05 1"/></material>
+  <material name="quad_arm_white"><color rgba="0.92 0.92 0.92 1"/></material>
+  <material name="quad_carbon"><color rgba="0.05 0.05 0.05 1"/></material>
+  <material name="quad_motor"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="quad_prop"><color rgba="0.04 0.04 0.04 1"/></material>
+  <material name="quad_battery"><color rgba="0.06 0.06 0.06 1"/></material>
+  <material name="quad_tray"><color rgba="0.07 0.07 0.07 1"/></material>
+
+  <!-- One arm with its motor and rotor. yaw: arm direction, number: rotor index -->
+  <xacro:macro name="quad_arm" params="number yaw direction prop arm_color">
+    <joint name="arm_${number}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="arm_${number}"/>
+      <origin xyz="${motor_radius * cos(yaw)} ${motor_radius * sin(yaw)} ${arm_top_z}"
+              rpy="0 0 ${yaw}"/>
+    </joint>
+
+    <link name="arm_${number}">
+      <!-- CAD arm: long axis z, up y, motor seat at (0, 5, 85) mm -->
+      <visual>
+        <origin xyz="${-85*mm} 0 ${-5*mm}" rpy="${pi/2} 0 ${pi/2}"/>
+        <geometry><mesh filename="${mesh_dir}/arm.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_arm_${arm_color}"/>
+      </visual>
+      <visual>
+        <!-- motor bell base (CAD z = -19 mm) sits on the arm top face -->
+        <origin xyz="0 0 ${19*mm}" rpy="0 0 0"/>
+        <geometry><mesh filename="${mesh_dir}/motor.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_motor"/>
+      </visual>
+      <collision name="arm_${number}_beam">
+        <origin xyz="${-0.095} 0 ${-0.005}" rpy="0 0 0"/>
+        <geometry><box size="0.17 0.03 0.012"/></geometry>
+      </collision>
+      <collision name="arm_${number}_motor">
+        <origin xyz="0 0 0.012" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.014" length="0.024"/></geometry>
+      </collision>
+      <collision name="arm_${number}_foot">
+        <!-- landing leg below the motor, bottom 58.5 mm under the arm top -->
+        <origin xyz="-0.009 0 -0.0525" rpy="0 0 0"/>
+        <geometry><sphere radius="0.006"/></geometry>
+      </collision>
+      <!-- arm 0.05 kg (beam centre ~95 mm inboard) + motor 0.055 kg + propeller 0.013 kg -->
+      <xacro:box_inertial m="0.118" x="0.10" y="0.03" z="0.03">
+        <origin xyz="-0.042 0 0.0" rpy="0 0 0"/>
+      </xacro:box_inertial>
+    </link>
+
+    <joint name="rotor_${number}_joint" type="continuous">
+      <parent link="arm_${number}"/>
+      <child link="rotor_${number}"/>
+      <origin xyz="0 0 ${rotor_z}" rpy="0 0 ${-yaw}"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="10" velocity="${max_rot_velocity}"/>
+      <dynamics damping="0.0" friction="0.0"/>
+    </joint>
+
+    <link name="rotor_${number}">
+      <visual>
+        <!-- CAD propeller: spin axis y, blades along z, hub y in [0, 10] mm -->
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><mesh filename="${mesh_dir}/${prop}.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_prop"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${10*mm}" rpy="${pi/2} 0 0"/>
+        <geometry><mesh filename="${mesh_dir}/motor_cap.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_motor"/>
+      </visual>
+      <!-- propeller + nut as a thin bar along y (no collision: rotors are thrust-only) -->
+      <xacro:box_inertial m="0.002" x="0.025" y="0.266" z="0.008">
+        <origin xyz="0 0 0.005" rpy="0 0 0"/>
+      </xacro:box_inertial>
+    </link>
+
+    <gazebo reference="rotor_${number}">
+      <gravity>true</gravity>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:macro name="quadcopter" params="namespace payload_model payload_link use_camera">
+    <xacro:property name="ns" value="${namespace}"/>
+
+    <link name="base_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="${mesh_dir}/plate_bottom.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_carbon"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${top_plate_z}" rpy="0 0 0"/>
+        <geometry><mesh filename="${mesh_dir}/plate_top.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="quad_carbon"/>
+      </visual>
+      <visual>
+        <!-- battery pack strapped under the bottom plate (not in the CAD) -->
+        <origin xyz="0 0 -0.0163" rpy="0 0 0"/>
+        <geometry><box size="0.14 0.045 0.031"/></geometry>
+        <material name="quad_battery"/>
+      </visual>
+      <collision name="body">
+        <origin xyz="0 0 -0.0118" rpy="0 0 0"/>
+        <geometry><box size="0.182 0.118 0.040"/></geometry>
+      </collision>
+      <!-- plates 0.05 + battery 0.40 + flight controller/ESCs 0.15 -->
+      <xacro:box_inertial m="0.60" x="0.16" y="0.09" z="0.04">
+        <origin xyz="0 0 -0.010" rpy="0 0 0"/>
+      </xacro:box_inertial>
+    </link>
+
+    <xacro:quad_arm number="0" yaw="${-pi/4}"   direction="ccw" prop="propeller_1_4" arm_color="red"/>
+    <xacro:quad_arm number="1" yaw="${3*pi/4}"  direction="ccw" prop="propeller_1_4" arm_color="white"/>
+    <xacro:quad_arm number="2" yaw="${pi/4}"    direction="cw"  prop="propeller_2_3" arm_color="red"/>
+    <xacro:quad_arm number="3" yaw="${-3*pi/4}" direction="cw"  prop="propeller_2_3" arm_color="white"/>
+
+    <!-- Payload tray on the top plate: a flat plate with a low rim, inside the props -->
+    <joint name="payload_tray_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="payload_tray"/>
+      <origin xyz="0 0 ${tray_z}" rpy="0 0 0"/>
+    </joint>
+    <link name="payload_tray">
+      <visual>
+        <geometry><box size="${tray_size} ${tray_size} ${tray_thickness}"/></geometry>
+        <material name="quad_tray"/>
+      </visual>
+      <collision name="payload_tray_floor">
+        <geometry><box size="${tray_size} ${tray_size} ${tray_thickness}"/></geometry>
+      </collision>
+      <xacro:property name="rim_z" value="${(tray_thickness + tray_rim_height) / 2}"/>
+      <xacro:property name="rim_o" value="${(tray_size - tray_thickness) / 2}"/>
+      <xacro:macro name="tray_rim" params="name x y sx sy">
+        <visual>
+          <origin xyz="${x} ${y} ${rim_z}" rpy="0 0 0"/>
+          <geometry><box size="${sx} ${sy} ${tray_rim_height}"/></geometry>
+          <material name="quad_tray"/>
+        </visual>
+        <collision name="payload_tray_rim_${name}">
+          <origin xyz="${x} ${y} ${rim_z}" rpy="0 0 0"/>
+          <geometry><box size="${sx} ${sy} ${tray_rim_height}"/></geometry>
+        </collision>
+      </xacro:macro>
+      <xacro:tray_rim name="front" x="${rim_o}"  y="0" sx="${tray_thickness}" sy="${tray_size}"/>
+      <xacro:tray_rim name="back"  x="${-rim_o}" y="0" sx="${tray_thickness}" sy="${tray_size}"/>
+      <xacro:tray_rim name="left"  x="0" y="${rim_o}"  sx="${tray_size}" sy="${tray_thickness}"/>
+      <xacro:tray_rim name="right" x="0" y="${-rim_o}" sx="${tray_size}" sy="${tray_thickness}"/>
+      <xacro:box_inertial m="0.04" x="${tray_size}" y="${tray_size}" z="0.006">
+        <origin xyz="0 0 0.003" rpy="0 0 0"/>
+      </xacro:box_inertial>
+    </link>
+
+    <!-- Attach point: centre of the tray surface (a box resting here is welded to the drone) -->
+    <joint name="payload_joint" type="fixed">
+      <parent link="payload_tray"/>
+      <child link="payload_link"/>
+      <origin xyz="0 0 ${tray_thickness / 2}" rpy="0 0 0"/>
+    </joint>
+    <link name="payload_link"/>
+
+    <xacro:if value="${use_camera}">
+      <!-- Downward camera under the battery, for landing-pad / marker detection -->
+      <joint name="camera_joint" type="fixed">
+        <parent link="base_link"/>
+        <child link="camera_link"/>
+        <origin xyz="0.075 0 -0.025" rpy="0 ${pi/2} 0"/>
+      </joint>
+      <link name="camera_link">
+        <visual>
+          <geometry><box size="0.01 0.025 0.025"/></geometry>
+          <material name="quad_carbon"/>
+        </visual>
+        <xacro:box_inertial m="0.01" x="0.01" y="0.025" z="0.025">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+        </xacro:box_inertial>
+      </link>
+      <!-- optical frame (z forward, x right, y down) for image processing -->
+      <joint name="camera_optical_joint" type="fixed">
+        <parent link="camera_link"/>
+        <child link="camera_optical_frame"/>
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      </joint>
+      <link name="camera_optical_frame"/>
+      <gazebo reference="camera_link">
+        <sensor name="down_camera" type="camera">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <visualize>false</visualize>
+          <topic>/${ns}/camera/image</topic>
+          <camera>
+            <camera_info_topic>/${ns}/camera/camera_info</camera_info_topic>
+            <horizontal_fov>1.2</horizontal_fov>
+            <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+            <clip><near>0.03</near><far>30</far></clip>
+          </camera>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+
+    <!-- ===================== Gazebo Fortress systems ===================== -->
+    <xacro:macro name="motor_model" params="number direction">
+      <gazebo>
+        <plugin filename="ignition-gazebo-multicopter-motor-model-system"
+                name="ignition::gazebo::systems::MulticopterMotorModel">
+          <robotNamespace>${ns}</robotNamespace>
+          <jointName>rotor_${number}_joint</jointName>
+          <linkName>rotor_${number}</linkName>
+          <turningDirection>${direction}</turningDirection>
+          <timeConstantUp>0.0125</timeConstantUp>
+          <timeConstantDown>0.025</timeConstantDown>
+          <maxRotVelocity>${max_rot_velocity}</maxRotVelocity>
+          <motorConstant>${motor_constant}</motorConstant>
+          <momentConstant>${moment_constant}</momentConstant>
+          <commandSubTopic>command/motor_speed</commandSubTopic>
+          <motorNumber>${number}</motorNumber>
+          <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+          <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+          <motorSpeedPubTopic>motor_speed/${number}</motorSpeedPubTopic>
+          <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+          <motorType>velocity</motorType>
+        </plugin>
+      </gazebo>
+    </xacro:macro>
+    <xacro:motor_model number="0" direction="ccw"/>
+    <xacro:motor_model number="1" direction="ccw"/>
+    <xacro:motor_model number="2" direction="cw"/>
+    <xacro:motor_model number="3" direction="cw"/>
+
+    <!--
+      Velocity controller: geometry_msgs/Twist on /<ns>/cmd_vel (linear in the world frame
+      rotated by the current yaw, angular.z = yaw rate). It starts disabled: publish
+      std_msgs/Bool true on /<ns>/enable to arm the motors.
+    -->
+    <xacro:macro name="rotor_cfg" params="number dir">
+      <rotor>
+        <jointName>rotor_${number}_joint</jointName>
+        <forceConstant>${motor_constant}</forceConstant>
+        <momentConstant>${moment_constant}</momentConstant>
+        <direction>${dir}</direction>
+      </rotor>
+    </xacro:macro>
+    <gazebo>
+      <plugin filename="ignition-gazebo-multicopter-control-system"
+              name="ignition::gazebo::systems::MulticopterVelocityControl">
+        <robotNamespace>${ns}</robotNamespace>
+        <commandSubTopic>cmd_vel</commandSubTopic>
+        <enableSubTopic>enable</enableSubTopic>
+        <comLinkName>base_link</comLinkName>
+        <velocityGain>2.7 2.7 2.7</velocityGain>
+        <attitudeGain>2 3 0.15</attitudeGain>
+        <angularRateGain>0.4 0.52 0.18</angularRateGain>
+        <maximumLinearAcceleration>2 2 2</maximumLinearAcceleration>
+        <rotorConfiguration>
+          <xacro:rotor_cfg number="0" dir="1"/>
+          <xacro:rotor_cfg number="1" dir="1"/>
+          <xacro:rotor_cfg number="2" dir="-1"/>
+          <xacro:rotor_cfg number="3" dir="-1"/>
+        </rotorConfiguration>
+      </plugin>
+    </gazebo>
+
+    <!-- Ground-truth odometry on /model/<model name>/odometry -->
+    <gazebo>
+      <plugin filename="ignition-gazebo-odometry-publisher-system"
+              name="ignition::gazebo::systems::OdometryPublisher">
+        <dimensions>3</dimensions>
+        <odom_frame>${ns}/odom</odom_frame>
+        <robot_base_frame>${ns}/base_link</robot_base_frame>
+        <odom_publish_frequency>50</odom_publish_frequency>
+      </plugin>
+    </gazebo>
+
+    <!-- Rotor joint states, so robot_state_publisher can draw the spinning props -->
+    <gazebo>
+      <plugin filename="ignition-gazebo-joint-state-publisher-system"
+              name="ignition::gazebo::systems::JointStatePublisher">
+        <topic>/${ns}/joint_states</topic>
+      </plugin>
+    </gazebo>
+
+    <!-- Payload attach/detach (std_msgs/Empty on /<ns>/payload/attach and /detach) -->
+    <gazebo>
+      <plugin filename="ignition-gazebo-detachable-joint-system"
+              name="ignition::gazebo::systems::DetachableJoint">
+        <parent_link>base_link</parent_link>
+        <child_model>${payload_model}</child_model>
+        <child_link>${payload_link}</child_link>
+        <initial_attach>false</initial_attach>
+        <attach_topic>/${ns}/payload/attach</attach_topic>
+        <detach_topic>/${ns}/payload/detach</detach_topic>
+        <output_topic>/${ns}/payload/attach_state</output_topic>
+        <suppress_child_warning>true</suppress_child_warning>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+</robot>

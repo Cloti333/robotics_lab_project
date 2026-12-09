@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <!--
+    Landing pad for the quadcopter: ArUco marker DICT_4X4_50, id 0.
+    The black square is 0.20 m wide, on a 0.25 m white sheet (2 mm thick).
+    Model origin = centre of the sheet's bottom face; marker surface at z = 0.002.
+  -->
+  <model name="aruco_marker">
+    <static>true</static>
+    <link name="pad_link">
+      <collision name="pad_collision">
+        <pose>0 0 0.001 0 0 0</pose>
+        <geometry><box><size>0.25 0.25 0.002</size></box></geometry>
+      </collision>
+      <visual name="pad_sheet">
+        <pose>0 0 0.001 0 0 0</pose>
+        <geometry><box><size>0.25 0.25 0.002</size></box></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+        </material>
+      </visual>
+      <visual name="pad_marker">
+        <pose>0 0 0.0021 0 0 0</pose>
+        <geometry><plane><normal>0 0 1</normal><size>0.25 0.25</size></plane></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0 0 0 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>model://aruco_marker/materials/textures/aruco_4x4_50_id0.png</albedo_map>
+              <roughness>1.0</roughness>
+              <metalness>0.0</metalness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

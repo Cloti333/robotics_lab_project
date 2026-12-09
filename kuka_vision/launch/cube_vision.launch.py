@@ -39,6 +39,8 @@ def generate_launch_description():
                 "cube_size": 0.04,
                 "cube_center_z": 0.02,
                 "minimum_blob_area": 30.0,  # 1280x960 camera
+                # Ignore red blobs larger than the cube (the quadcopter's red arms).
+                "max_blob_extent": 0.08,
             }
         ],
     )
@@ -63,6 +65,10 @@ def generate_launch_description():
                 "minimum_blob_area": 8,  # 1280x960 camera
                 "tip_to_center": -0.035,
                 "max_value": 60,
+                # Ignore the black quadcopter (no effect when it is not spawned).
+                "exclude_odom_topic": "/quadcopter/odom",
+                "exclude_radius": 0.45,
+                "exclude_max_height": 0.2,
             }
         ],
     )

@@ -23,6 +23,7 @@ setup(
     entry_points={
         "console_scripts": [
             "pick_cube = kuka_task.pick_cube:main",
+            "load_drone = kuka_task.load_drone:main",
         ],
     },
 )
