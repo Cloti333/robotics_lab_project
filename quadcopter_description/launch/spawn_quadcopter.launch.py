@@ -15,6 +15,7 @@ ROS topics (namespace defaults to "quadcopter"):
   /quadcopter/payload/detach       std_msgs/Empty        -> release it
   /quadcopter/payload/attach_state std_msgs/String
   /quadcopter/camera/image, camera_info (downward camera, if use_camera)
+  /quadcopter/lidar/points         sensor_msgs/PointCloud2 (3D lidar, if use_lidar)
 TF frames are prefixed with "<namespace>/" so they don't clash with the KUKA's base_link.
 """
 
@@ -45,6 +46,7 @@ def launch_setup(context, *args, **kwargs):
     ns = LaunchConfiguration('namespace').perform(context).strip('/')
     use_sim_time = is_true(context, 'use_sim_time')
     use_camera = is_true(context, 'use_camera')
+    use_lidar = is_true(context, 'use_lidar')
 
     xacro_file = os.path.join(
         get_package_share_directory('quadcopter_description'), 'urdf', 'quadcopter.urdf.xacro')
@@ -54,13 +56,15 @@ def launch_setup(context, *args, **kwargs):
         ' payload_model:=', LaunchConfiguration('payload_model'),
         ' payload_link:=', LaunchConfiguration('payload_link'),
         ' use_camera:=', 'true' if use_camera else 'false',
+        ' use_lidar:=', 'true' if use_lidar else 'false',
     ]), value_type=str)
 
     actions = []
 
     if is_true(context, 'start_gazebo'):
+        world_name = LaunchConfiguration('world').perform(context)
         world = os.path.join(
-            get_package_share_directory('kuka_gazebo'), 'world', 'empty_world.sdf')
+            get_package_share_directory('kuka_gazebo'), 'world', f'{world_name}_world.sdf')
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
@@ -111,7 +115,8 @@ def launch_setup(context, *args, **kwargs):
         after_spawn.append(release)
     if is_true(context, 'start_gazebo'):
         unpause = ExecuteProcess(
-            cmd=['ign', 'service', '-s', '/world/empty/control',
+            cmd=['ign', 'service', '-s',
+                 f"/world/{LaunchConfiguration('world').perform(context)}/control",
                  '--reqtype', 'ignition.msgs.WorldControl',
                  '--reptype', 'ignition.msgs.Boolean',
                  '--timeout', '5000', '--req', 'pause: false'],
@@ -139,6 +144,10 @@ def launch_setup(context, *args, **kwargs):
             f'/{ns}/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image',
             f'/{ns}/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
         ]
+    if use_lidar:
+        bridge_args += [
+            f'/{ns}/lidar/points@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked',
+        ]
     actions.append(Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -155,6 +164,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('start_gazebo', default_value='false',
                               description='Also start Gazebo with the KUKA world'),
+        DeclareLaunchArgument('world', default_value='depot', choices=['depot', 'empty'],
+                              description='With start_gazebo: kuka_gazebo world to load'),
         DeclareLaunchArgument('gui', default_value='true',
                               description='With start_gazebo: open the Gazebo GUI'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
@@ -169,6 +180,8 @@ def generate_launch_description():
         DeclareLaunchArgument('payload_model', default_value='red_cube'),
         DeclareLaunchArgument('payload_link', default_value='cube_link'),
         DeclareLaunchArgument('use_camera', default_value='true'),
+        DeclareLaunchArgument('use_lidar', default_value='true',
+                              description='3D lidar, point cloud on /<ns>/lidar/points'),
         DeclareLaunchArgument('release_payload_at_start', default_value='true',
                               description='Detach the payload welded at startup by Fortress'),
         OpaqueFunction(function=launch_setup),

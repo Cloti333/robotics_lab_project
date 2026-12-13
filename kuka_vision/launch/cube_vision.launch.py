@@ -4,8 +4,8 @@ from launch import LaunchDescription
 from launch_ros.actions import Node
 
 
-IMAGE_TOPIC = "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image"
-DEPTH_TOPIC = "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/depth_image"
+IMAGE_TOPIC = "/overhead_camera/image"
+DEPTH_TOPIC = "/overhead_camera/depth_image"
 
 
 def generate_launch_description():

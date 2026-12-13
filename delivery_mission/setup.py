@@ -30,7 +30,7 @@ setup(
     zip_safe=True,
     maintainer="user",
     maintainer_email="user@todo.todo",
-    description="Delivery scenario: the quadcopter lands on an ArUco pad and the KUKA loads the cube on it.",
+    description="Delivery scenario: the quadcopter lands on the white cross found by its camera and the KUKA loads the cube on it.",
     license="Apache-2.0",
     entry_points={
         "console_scripts": [

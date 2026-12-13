@@ -3,7 +3,7 @@
 <package format="3">
   <name>delivery_mission</name>
   <version>0.1.0</version>
-  <description>Delivery scenario: the quadcopter lands on an ArUco pad, the KUKA picks the cube and loads it on the drone's tray.</description>
+  <description>Delivery scenario: the quadcopter flies from its station (green cross) to a white cross on the KUKA table, found with its camera; the KUKA picks the cube and loads it on the drone tray.</description>
   <maintainer email="user@todo.todo">user</maintainer>
   <license>Apache-2.0</license>
 
@@ -20,6 +20,10 @@
   <exec_depend>kuka_gazebo</exec_depend>
   <exec_depend>kuka_task</exec_depend>
   <exec_depend>quadcopter_description</exec_depend>
+  <exec_depend>drone_navigation</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

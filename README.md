@@ -2,8 +2,45 @@
 
 ## Overview
 
-**KUKA-ROS2** integrates a KUKA robotic arm with ROS 2 Humble and Ignition Gazebo.
-This repository does not contain Hardare Integration.
+Two robots work together in a Gazebo Fortress warehouse, with ROS 2 Humble: a **quadcopter** finds a white cross on the table of a **KUKA arm** with its camera and lands on it, the arm picks a red cube with its own camera and puts it in the drone's tray, and the drone flies back to its station, marked with a green cross.
+
+The drone navigates with Nav2. In the first mission it explores the unknown warehouse and builds the map; in the later ones it uses the saved map. Everything runs in simulation, there is no hardware integration.
+
+## Quick start
+
+In the ROS 2 Humble container, with this repository mounted as `~/ros2_ws/src`:
+
+```bash
+cd ~/ros2_ws && source /opt/ros/humble/setup.bash
+colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0
+source install/setup.bash
+
+# Mission with the saved map (drone_maps/): straight to the white cross and back
+ros2 launch delivery_mission delivery.launch.py nav_mode:=map
+
+# First mission: explore without a map, then deliver. It saves a new map: give it another
+# folder, or it overwrites drone_maps/
+ros2 launch delivery_mission delivery.launch.py nav_mode:=explore map_dir:=$HOME/ros2_ws/src/drone_maps_new
+```
+
+To see the maps and the planned path in RViz, in a second terminal:
+
+```bash
+rviz2 -d ~/ros2_ws/src/drone_navigation/config/drone_nav.rviz --ros-args -p use_sim_time:=true
+```
+
+If the drone has not taken off after about a minute, Gazebo froze at start-up, which happens now and then: press `Ctrl+C` and launch again.
+
+Last test of each mission (13 December 2026, with the Gazebo and RViz windows open):
+
+| | Explore | Saved map |
+|---|---|---|
+| White cross, landing error | 2 mm | 2 mm |
+| Cube in the tray, distance from its centre | 7 mm | 8 mm |
+| Green cross, landing error | 8 mm | 6 mm |
+| Time from take-off to home, wall clock | 12 min 41 s (exploration: 8 min 56 s) | 3 min 52 s |
+
+Details: [drone and delivery mission](quadcopter_description/README.md), [drone navigation and maps](drone_navigation/README.md), [arm on its own, step by step](RUN_SIMULATION.md).
 
 ## Features
 
@@ -43,7 +80,7 @@ Before you begin, ensure you have met the following requirements:
 
     ```bash
     cd your_ros2_workspace
-    colcon build
+    colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0
     ```
 
 4. **Source the Workspace**
@@ -57,13 +94,17 @@ Before you begin, ensure you have met the following requirements:
 | Package | Contents |
 |---|---|
 | `kuka_description` | KR70 R2100 URDF, Robotiq gripper mount, `tcp` frame, ros2_control + Gazebo plugins (`kr70_r2100_ros2_control.xacro`) |
-| `kuka_gazebo` | World (table, RGB-D camera), red cube, bringup launch files |
+| `kuka_gazebo` | Worlds (`depot`: warehouse with the KUKA cell, default; `empty`: table only), RGB-D camera, red cube, bringup launch files |
 | `kuka_vision` | Markerless vision: `/cube/position` and `/gripper/position` from the RGB-D camera |
 | `kuka_control` | `kuka_control/ComputedTorqueController` (ros2_control effort controller plugin, KDL inverse dynamics) and `cartesian_planner` (action server `/move_to_pose`) |
 | `kuka_interfaces` | `MoveToPose.action` |
-| `kuka_task` | `pick_cube`: open, approach, close, lift sequence driven by vision |
+| `kuka_task` | `pick_cube`: open, approach, close, lift sequence driven by vision; `load_drone`: loads the cube on the landed drone |
+| `quadcopter_description` | Quadcopter URDF (velocity controller, downward camera, payload detachable joint), spawn launch |
+| `delivery_mission` | Delivery scenario: drone station with a green cross, white landing cross, `drone_mission` node with the markerless cross detector |
+| `drone_maps` (not a package) | The saved map of the depot, used by `nav_mode:=map` |
+| `drone_navigation` | Drone mapping and navigation: 3D lidar sliced into five flight heights, slam_toolbox, camera-coverage exploration, AMCL on the saved map, Nav2 with the shortest path over all the heights, 3D voxel map ([README](drone_navigation/README.md)) |
 
-Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-control`, `ros-humble-ros2-controllers`, `ros-humble-kdl-parser`, `ros-humble-realtime-tools`. Gazebo Fortress 6.15 or newer is needed for the detachable-joint attach topic (`ign gazebo --version`).
+Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-control`, `ros-humble-ros2-controllers`, `ros-humble-kdl-parser`, `ros-humble-realtime-tools`. The drone navigation also needs `ros-humble-navigation2`, `ros-humble-nav2-bringup` and `ros-humble-slam-toolbox`. Gazebo Fortress 6.15 or newer is needed for the detachable-joint attach topic (`ign gazebo --version`).
 
 ## Usage
 
@@ -76,6 +117,7 @@ Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-co
     Gazebo starts paused, the controllers are loaded, and after `unpause_delay` seconds the simulation is unpaused so the effort controller holds the arm from the first physics step. The `pick_cube` node then runs the sequence and prints `PICK RESULT: SUCCESS` or `FAILURE`.
 
     Main launch arguments:
+    - `world`: `depot` (default) or `empty`
     - `cube_x`, `cube_y`, `cube_z`: red cube spawn position [defaults: 0.9, 0.35, 0.02]
     - `position_x`, `position_y`, `orientation_yaw`: robot spawn pose
     - `gripper_name`: `robotiq_2f_85` (default, needed for the pick), `robotiq_2f_140` or `''`
@@ -98,7 +140,7 @@ Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-co
     - Cube: HSV threshold of the red hue band, largest blob, then the blob pixels are back-projected with the depth image; the top face (points within 6 mm of the highest point) gives the cube center (top-face median minus half the cube size). Without depth it falls back to intersecting the blob-centroid ray with the plane z = 0.02.
     - Gripper center: low-saturation (gray/black Robotiq) pixels are back-projected with depth, the connected component farthest from the robot base is kept, and the median of its lowest 3 cm (the fingertips, since the gripper points down) raised by `tip_to_center` gives the point between the finger pads.
 
-    The camera pose and field of view in `kuka_vision/launch/cube_vision.launch.py` must match the camera in `kuka_gazebo/world/empty_world.sdf`.
+    The camera pose and field of view in `kuka_vision/launch/cube_vision.launch.py` must match the camera in `kuka_gazebo/world/depot_world.sdf` and `empty_world.sdf` (RGB on `/overhead_camera/image`, depth on `/overhead_camera/depth_image`). In the depot, red blobs outside the arm's workspace box (`workspace_min`, `workspace_max` of `cube_detector`), such as bricks and barrels, are ignored.
 
 3. Effort control
 
@@ -135,10 +177,11 @@ Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-co
 
     Modify `robot_list` in [multi_kuka_bringup.launch.py](./kuka_gazebo/launch/multi_kuka_bringup.launch.py) and run `ros2 launch kuka_gazebo multi_kuka_bringup.launch.py`. These robots are spawned without controllers.
 
-## Changelog
+## Depot world
 
-All changes to this project will be documented in the [CHANGELOG.md](CHANGELOG.md).
-See the changelog for detailed information about the project's history, including new features, bug fixes, and updates.
+`kuka_gazebo/world/depot_world.sdf` puts the KUKA cell (table, arm, overhead camera) in the empty half of the OpenRobotics **Depot** warehouse, taken from the `husky_depot` world. The floor is at z = -0.8, so the tabletop stays at z = 0 and none of the arm's coordinates changed. The depot is shifted by +9 m in x: depot-frame (x, y) = world (x - 9, y). Its simplified collision boxes (walls, box stacks, pillars, shelf posts) come with it. The Husky of the original world is not included.
+
+The depot model is downloaded from Gazebo Fuel on the first launch, so the container needs internet. The run script starts the container with `--rm`, so the cache (`~/.ignition/fuel`) is lost when it stops. To keep it, create the folder first and point Gazebo to it before launching: `mkdir -p ~/ros2_ws/src/.fuel_cache && export IGN_FUEL_CACHE_PATH=~/ros2_ws/src/.fuel_cache` (it is on the mounted volume and in `.gitignore`). If the folder does not exist, Gazebo ignores the variable and uses `~/.ignition/fuel`.
 
 ## License
 This project is licensed under the Apache 2.0 License. See the [LICENSE](./LICENSE) file for details.

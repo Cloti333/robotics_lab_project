@@ -1,7 +1,8 @@
 """Bring up the KUKA KR70 + Robotiq 2F-85 in Gazebo Fortress with the full pick stack.
 
 Started components (each can be switched off with a launch argument):
-  * Gazebo world (paused), red cube, robot (robot_state_publisher + ros_gz_sim create)
+  * Gazebo world (paused): world:=depot warehouse (default) or world:=empty
+  * red cube, robot (robot_state_publisher + ros_gz_sim create)
   * RGB-D camera bridge + cube and gripper detectors          (kuka_vision)
   * ros2_control: joint_state_broadcaster, computed-torque arm_controller,
     gripper_controller (spawned while paused, activated on the first physics step)
@@ -166,7 +167,8 @@ def load_robot(context, *args, **kwargs):
     unpause = TimerAction(
         period=float(LaunchConfiguration('unpause_delay').perform(context)),
         actions=[ExecuteProcess(
-            cmd=['ign', 'service', '-s', '/world/empty/control',
+            cmd=['ign', 'service', '-s',
+                 f"/world/{LaunchConfiguration('world').perform(context)}/control",
                  '--reqtype', 'ignition.msgs.WorldControl',
                  '--reptype', 'ignition.msgs.Boolean',
                  '--timeout', '5000', '--req', 'pause: false'],
@@ -182,13 +184,15 @@ def load_robot(context, *args, **kwargs):
 
 def generate_launch_description():
     ign_gz = LaunchConfiguration('ign_gz')
-    world = os.path.join(
-        get_package_share_directory('kuka_gazebo'), 'world', 'empty_world.sdf')
+    # world:=depot (warehouse, default) or world:=empty (table only). The SDF file is
+    # world/<world>_world.sdf and its <world name> must be the same string.
+    world = [os.path.join(get_package_share_directory('kuka_gazebo'), 'world', ''),
+             LaunchConfiguration('world'), '_world.sdf']
 
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': [world, ' -v1', PythonExpression(
+        launch_arguments={'gz_args': world + [' -v1', PythonExpression(
             ["'' if '", LaunchConfiguration('gui'), "'.lower() in ('true', '1') else ' -s'"])]}.items(),
         condition=IfCondition(ign_gz))
 
@@ -222,6 +226,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('ign_gz', default_value='True'),
+        DeclareLaunchArgument('world', default_value='depot', choices=['depot', 'empty'],
+                              description='depot: warehouse world, empty: table only'),
         DeclareLaunchArgument('gui', default_value='true',
                               description='Open the Gazebo window (false = headless server)'),
         DeclareLaunchArgument('use_sim_time', default_value='True'),

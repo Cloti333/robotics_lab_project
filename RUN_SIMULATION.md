@@ -1,6 +1,8 @@
 # How to run the KUKA vision-guided pick simulation
 
-These steps were tested on 2026-12-09 (ROS 2 Humble, Gazebo Fortress 6.18). All 3 test runs ended with `PICK RESULT: SUCCESS`.
+This guide is for the arm on its own. For the whole mission with the drone, see the quick start in [README.md](README.md).
+
+These steps were tested on 2026-12-09 (ROS 2 Humble, Gazebo Fortress 6.18) in the empty world (`world:=empty`): all 3 test runs ended with `PICK RESULT: SUCCESS`. In the depot world, the default, the same pick was tested on 2026-12-13 as part of the delivery mission.
 
 All commands below run inside the ROS 2 Humble container, with this repository mounted as `~/ros2_ws/src`.
 
@@ -9,7 +11,7 @@ All commands below run inside the ROS 2 Humble container, with this repository m
 ```bash
 cd ~/ros2_ws
 source /opt/ros/humble/setup.bash
-colcon build --symlink-install --packages-up-to kuka_gazebo kuka_task
+colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0 --packages-up-to kuka_gazebo kuka_task
 source install/setup.bash
 ```
 
@@ -33,7 +35,7 @@ ros2 launch kuka_gazebo kuka_bringup.launch.py
 
 This single launch file does the following:
 
-1. Starts Gazebo **paused** with the world (table, overhead RGB-D camera) and spawns the red cube at (0.9, 0.35, 0.02).
+1. Starts Gazebo **paused** with the depot world (warehouse, table, overhead RGB-D camera) and spawns the red cube at (0.9, 0.35, 0.02). The first launch downloads the depot model from Gazebo Fuel (see README, "Depot world").
 2. Spawns the KUKA KR70 + Robotiq 2F-85 in its home pose and starts `robot_state_publisher`.
 3. Starts the bridges for the clock, the RGB-D camera and the gripper attach/detach topics.
 4. Starts the vision nodes `cube_detector` and `gripper_detector`.
@@ -54,6 +56,7 @@ On the laptop the simulation runs at about 0.25x real time, so the full pick tak
 
 | Argument | Default | Meaning |
 |---|---|---|
+| `world` | depot | `depot` warehouse or `empty` (table only) |
 | `cube_x`, `cube_y`, `cube_z` | 0.9, 0.35, 0.02 | Cube spawn position (world frame) |
 | `position_x`, `position_y`, `orientation_yaw` | 0, 0, 0 | Robot spawn pose |
 | `run_pick` | true | Set to false to send `/move_to_pose` goals yourself |
@@ -89,7 +92,7 @@ The computed-torque controller kept tracking errors below 1 mm at 0.15 m/s, so 0
 p("approach_duration", 1.5)  # s for the final descent / lift
 ```
 
-With `--symlink-install` the change applies on the next launch. If it doesn't, run `colcon build --packages-select kuka_task`. Then launch as usual:
+Rebuild with `colcon build --packages-select kuka_task`, then launch as usual:
 
 ```bash
 ros2 launch kuka_gazebo kuka_bringup.launch.py max_linear_speed:=0.35
@@ -164,15 +167,19 @@ Press `Ctrl+C` in terminal 1. If a Gazebo process is left over, run `pkill -f "i
 
 | Symptom | Fix |
 |---|---|
+| Launch hangs at start, or no warehouse | The depot model is being downloaded from Fuel (first launch) or there is no internet; `world:=empty` runs without it |
 | Gazebo window does not open | Run `xhost +local:` on the host, then check `echo $DISPLAY` inside the container |
 | Spawner times out / controllers not active | Increase `unpause_delay` (e.g. `unpause_delay:=15.0`) on a slow machine |
 | Arm drops at start | Gazebo was unpaused by hand before the controllers loaded; restart and let `auto_start` unpause it |
-| `/cube/position` silent | Check that the camera topics arrive: `ros2 topic hz /world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image` |
+| The mission stays in WAIT, `Could not contact service /controller_manager/list_controllers` | Gazebo froze at start-up: the reply with the robot description got lost and the controller plugin waits for it forever. It happens now and then; stop the launch (`Ctrl+C`) and start it again |
+| Build fails with `failed to create symbolic link ... Is a directory` | The workspace was first built without `--symlink-install`. Build without it: `colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0` |
+| `/cube/position` silent | Check that the camera topics arrive: `ros2 topic hz /overhead_camera/image` |
 | Pick log says "Visual bias above max_visual_correction" | The gripper detector is off by more than 3 cm, so the correction is skipped and the pick uses the vision cube position only |
 | Packages not found after the build | `source ~/ros2_ws/install/setup.bash` in that terminal |
 
 ## Known limitations (worth stating in the report)
 
+- The cube detector pairs each colour image with the depth image of the same time (the last 10 of both are kept, since some are lost when the simulation is slow) and ignores colour images without one, and red objects outside the arm's workspace (bricks, barrels). The pick waits up to 20 s for the cube position after the lift.
 - The lift is held by the detachable joint (Gazebo `DetachableJoint` system). The fingers close to 0.43 rad and touch the cube but do not squeeze it.
 - In simulation the robot kinematics are exact, so the visual correction cannot improve on them. It can only add the gripper detector's own error, about 3 mm.
 - When the gripper is closed, the `/gripper/position` z estimate is about 12 mm low, because its offset was calibrated with the gripper open.

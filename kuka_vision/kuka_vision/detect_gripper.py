@@ -42,11 +42,11 @@ class GripperDetector(Node):
         super().__init__("gripper_detector")
         self.declare_parameter(
             "image_topic",
-            "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image",
+            "/overhead_camera/image",
         )
         self.declare_parameter(
             "depth_topic",
-            "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/depth_image",
+            "/overhead_camera/depth_image",
         )
         self.declare_parameter("position_topic", "/gripper/position")
         self.declare_parameter("world_frame", "world")

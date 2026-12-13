@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <!--
+    Landing target for the quadcopter, painted on the KUKA table: a white cross with
+    0.30 m long, 0.08 m wide arms, 2 mm thick. Visual only (paint), so the drone lands
+    on the tabletop. Model origin = centre of the cross on the table surface.
+    The drone finds it markerless, by colour and shape (drone_mission.py).
+  -->
+  <model name="white_cross">
+    <static>true</static>
+    <link name="cross_link">
+      <visual name="bar_x">
+        <pose>0 0 0.001 0 0 0</pose>
+        <geometry><box><size>0.30 0.08 0.002</size></box></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0 0 0 1</specular>
+        </material>
+      </visual>
+      <visual name="bar_y">
+        <pose>0 0 0.001 0 0 0</pose>
+        <geometry><box><size>0.08 0.30 0.002</size></box></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0 0 0 1</specular>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

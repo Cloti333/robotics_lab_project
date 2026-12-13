@@ -3,3 +3,12 @@ __pycache__/
 build/
 install/
 log/
+.fuel_cache/
+# output of test runs
+test_results/*.log
+test_results/*.patch
+test_results/*_trace.txt
+test_results/backup_*/
+test_results/screens/
+test_results/nav_false_cross_search_view.png
+drone_maps_new/

@@ -1,0 +1,527 @@
+<sdf version='1.9'>
+  <world name='depot'>
+    <physics name='2ms' type='ignored'>
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+    </physics>
+    <plugin name='gz::sim::systems::Physics' filename='ignition-gazebo-physics-system'/>
+    <plugin name='gz::sim::systems::UserCommands' filename='ignition-gazebo-user-commands-system'/>
+    <plugin name='gz::sim::systems::SceneBroadcaster' filename='ignition-gazebo-scene-broadcaster-system'/>
+    <plugin name='gz::sim::systems::Contact' filename='ignition-gazebo-contact-system'/>
+    <plugin name='ignition::gazebo::systems::Sensors' filename='ignition-gazebo-sensors-system'>
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type='adiabatic'/>
+    <scene>
+      <ambient>0.4 0.4 0.4 1</ambient>
+      <background>0.7 0.7 0.7 1</background>
+      <shadows>false</shadows>
+    </scene>
+    <model name='ground_plane'>
+      <static>true</static>
+      <link name='link'>
+        <collision name='collision'>
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>200 200</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction>
+              <ode/>
+            </friction>
+            <bounce/>
+            <contact/>
+          </surface>
+        </collision>
+        <pose>0 0 0 0 -0 0</pose>
+        <inertial>
+          <pose>0 0 0 0 -0 0</pose>
+          <mass>1</mass>
+          <inertia>
+            <ixx>1</ixx>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyy>1</iyy>
+            <iyz>0</iyz>
+            <izz>1</izz>
+          </inertia>
+        </inertial>
+        <enable_wind>false</enable_wind>
+      </link>
+      <!-- Lower the floor so the tabletop can sit at the robot's spawn height (z=0).
+           No visual: the depot model brings its own concrete floor. -->
+      <pose>0 0 -0.8 0 0 0</pose>
+      <self_collide>false</self_collide>
+    </model>
+    <!--
+      Warehouse from the husky_depot world (Gazebo Fuel, OpenRobotics/Depot), lowered with
+      the floor (z = -0.8) and shifted so that the KUKA cell (world origin) stands in the
+      empty half of the hall, about 9 m from the east racks:
+        depot frame (x, y) = world (x - 9.0, y)
+      The racks, boxes and pillars are in the populated half (world x > 9). The drone
+      station is spawned there by delivery_mission (default world (20.5, 1.3)).
+      The Fuel model is downloaded on the first run (internet needed) and cached in
+      ~/.ignition/fuel. The Husky of the original world is not included.
+    -->
+    <include>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot</uri>
+      <name>depot</name>
+      <pose>9.0 0.0 -0.8 0 0 0</pose>
+    </include>
+
+    <!-- Simplified collision geometry of the depot (walls, boxes, pillars, shelf posts),
+         from the husky_depot world. The Fuel model itself is visual only. -->
+    <model name='depot_collision'>
+      <static>1</static>
+      <pose>9.0 0.0 -0.8 0 0 0</pose>
+      <link name='collision_link'>
+        <pose>0 0 0 0 0 0</pose>
+        <collision name='wall1'>
+          <pose>0 -7.6129 4.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>30.167 0.08 9</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='wall2'>
+          <pose>0 7.2875 4.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>30.167 0.08 9</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='wall3'>
+          <pose>-15 0 4.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.08 15.360 9</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='wall4'>
+          <pose>15 0 4.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.08 15.360 9</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes1'>
+          <pose>0.22268 -4.7268 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes2'>
+          <pose>3.1727 -4.7268 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes3'>
+          <pose>5.95268 -4.7268 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes4'>
+          <pose>8.55887 -4.7268 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes5'>
+          <pose>11.326 -4.7268 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes6'>
+          <pose>0.22268 -2.37448 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes7'>
+          <pose>3.1727 -2.37448 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes8'>
+          <pose>5.95268 -2.37448 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes9'>
+          <pose>8.55887 -2.37448 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes10'>
+          <pose>11.326 -2.37448 0.68506 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='boxes11'>
+          <pose>-1.2268 4.1557 0.68506 0 0 -1.02799893</pose>
+          <geometry>
+            <box>
+              <size>1.288 1.422 1.288</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pilar1'>
+          <pose>-7.5402 3.6151 1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.465 0.465 2</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pilar2'>
+          <pose>7.4575 3.6151 1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.465 0.465 2</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pilar3'>
+          <pose>-7.5402 -3.8857 1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.465 0.465 2</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pilar4'>
+          <pose>7.4575 -3.8857 1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.465 0.465 2</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pallet_mover1'>
+          <pose>-0.6144 -2.389 0.41838 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.363 0.440 0.719</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='pallet_mover2'>
+          <pose>-1.6004 4.8225 0.41838 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.363 0.244 0.719</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='stairs'>
+          <pose>13.018 3.1652 0.25 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.299 0.6 0.5</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name='shelfs1'>
+          <pose>1.4662 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs2'>
+          <pose>2.6483 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs3'>
+          <pose>5.3247 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs4'>
+          <pose>6.5063 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs5'>
+          <pose>9.0758 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs6'>
+          <pose>10.258 -0.017559 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs7'>
+          <pose>1.4662 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs8'>
+          <pose>2.6483 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs9'>
+          <pose>5.3247 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs10'>
+          <pose>6.5063 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs11'>
+          <pose>9.0758 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs12'>
+          <pose>10.258 2.5664 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs13'>
+          <pose>1.4662 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs14'>
+          <pose>2.6483 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs15'>
+          <pose>5.3247 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs16'>
+          <pose>6.5063 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs17'>
+          <pose>9.0758 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <collision name='shelfs18'>
+          <pose>10.258 5.1497 0.5 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <radius>0.03</radius>
+              <length>1</length>
+            </cylinder>
+          </geometry>
+        </collision>
+      </link>
+    </model>
+    <model name='work_table'>
+      <!-- Keep the robot at the default spawn (0, 0) near the table's left end. -->
+      <pose>0.6 0 0 0 0 0</pose>
+      <static>true</static>
+      <link name='table_link'>
+        <collision name='top_collision'>
+          <pose>0 0 -0.05 0 0 0</pose>
+          <geometry><box><size>2.4 2.0 0.1</size></box></geometry>
+        </collision>
+        <visual name='top_visual'>
+          <pose>0 0 -0.05 0 0 0</pose>
+          <geometry><box><size>2.4 2.0 0.1</size></box></geometry>
+          <material>
+            <ambient>0.35 0.25 0.16 1</ambient>
+            <diffuse>0.48 0.34 0.22 1</diffuse>
+          </material>
+        </visual>
+        <collision name='leg_front_left_collision'>
+          <pose>-1.05 -0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+        </collision>
+        <visual name='leg_front_left_visual'>
+          <pose>-1.05 -0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+          <material><ambient>0.25 0.18 0.12 1</ambient><diffuse>0.32 0.23 0.15 1</diffuse></material>
+        </visual>
+        <collision name='leg_front_right_collision'>
+          <pose>-1.05 0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+        </collision>
+        <visual name='leg_front_right_visual'>
+          <pose>-1.05 0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+          <material><ambient>0.25 0.18 0.12 1</ambient><diffuse>0.32 0.23 0.15 1</diffuse></material>
+        </visual>
+        <collision name='leg_back_left_collision'>
+          <pose>1.05 -0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+        </collision>
+        <visual name='leg_back_left_visual'>
+          <pose>1.05 -0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+          <material><ambient>0.25 0.18 0.12 1</ambient><diffuse>0.32 0.23 0.15 1</diffuse></material>
+        </visual>
+        <collision name='leg_back_right_collision'>
+          <pose>1.05 0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+        </collision>
+        <visual name='leg_back_right_visual'>
+          <pose>1.05 0.85 -0.4 0 0 0</pose>
+          <geometry><box><size>0.12 0.12 0.8</size></box></geometry>
+          <material><ambient>0.25 0.18 0.12 1</ambient><diffuse>0.32 0.23 0.15 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name='overhead_camera'>
+      <static>true</static>
+      <!-- Camera sits along the default arm extension, level with the gripper. -->
+      <pose>3.5 0 1.5 0 0 0</pose>
+      <link name='camera_link'>
+        <sensor name='table_camera' type='rgbd_camera'>
+          <!-- Look back toward the robot and down across the tabletop. -->
+          <pose>0 0 0 0 0.4 3.1415927</pose>
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <visualize>true</visualize>
+          <!-- RGB on /overhead_camera/image, depth on /overhead_camera/depth_image. -->
+          <topic>/overhead_camera</topic>
+          <camera>
+            <horizontal_fov>1.2</horizontal_fov>
+            <image>
+              <width>1280</width>
+              <height>960</height>
+              <format>R8G8B8</format>
+            </image>
+            <clip>
+              <near>0.05</near>
+              <far>10</far>
+            </clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+    <light name='sun' type='directional'>
+      <pose>0 0 10 0 -0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <intensity>1</intensity>
+      <direction>-0.5 0.1 -0.9</direction>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <linear>0.01</linear>
+        <constant>0.90000000000000002</constant>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <spot>
+        <inner_angle>0</inner_angle>
+        <outer_angle>0</outer_angle>
+        <falloff>0</falloff>
+      </spot>
+    </light>
+  </world>
+</sdf>

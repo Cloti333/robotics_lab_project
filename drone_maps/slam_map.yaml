@@ -1,0 +1,7 @@
+free_thresh: 0.196
+image: slam_map.pgm
+mode: trinary
+negate: 0
+occupied_thresh: 0.65
+origin: [-6.223310496080803, -7.975336116317265, 0.0]
+resolution: 0.05000000074505806

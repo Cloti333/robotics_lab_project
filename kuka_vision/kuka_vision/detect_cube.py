@@ -12,6 +12,7 @@ Publishes geometry_msgs/PointStamped (world frame) on /cube/position and an anno
 image on /cube/debug_image when someone subscribes to it.
 """
 
+from collections import deque
 import cv2
 import numpy as np
 import rclpy
@@ -35,11 +36,11 @@ class CubeDetector(Node):
 
         self.declare_parameter(
             "image_topic",
-            "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/image",
+            "/overhead_camera/image",
         )
         self.declare_parameter(
             "depth_topic",
-            "/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera/depth_image",
+            "/overhead_camera/depth_image",
         )
         self.declare_parameter("position_topic", "/cube/position")
         self.declare_parameter("world_frame", "world")
@@ -53,11 +54,17 @@ class CubeDetector(Node):
         # Reject red blobs whose top face is larger than this (m, x or y extent), e.g.
         # the red arms of the quadcopter; 0 disables the check (needs depth).
         self.declare_parameter("max_blob_extent", 0.0)
+        # Workspace box (world frame, m): red blobs whose 3D position falls outside are
+        # ignored, e.g. the red bricks and barrels of the depot (needs depth).
+        self.declare_parameter("workspace_min", [-1.0, -1.5, -0.05])
+        self.declare_parameter("workspace_max", [2.5, 1.5, 1.5])
 
         self.position_topic = self.get_parameter("position_topic").value
         self.world_frame = self.get_parameter("world_frame").value
         self.camera = camera_from_parameters(self)
         self.cube_size = float(self.get_parameter("cube_size").value)
+        self.workspace_min = np.array(self.get_parameter("workspace_min").value, dtype=float)
+        self.workspace_max = np.array(self.get_parameter("workspace_max").value, dtype=float)
         self.cube_center_z = float(self.get_parameter("cube_center_z").value)
         self.minimum_blob_area = float(self.get_parameter("minimum_blob_area").value)
         self.top_face_band = float(self.get_parameter("top_face_band").value)
@@ -66,6 +73,10 @@ class CubeDetector(Node):
         self.max_blob_extent = float(self.get_parameter("max_blob_extent").value)
 
         self.bridge = CvBridge()
+        # RGB and depth frames arrive separately and some are lost when the simulation is
+        # slow: keep the last ones of both and pair them by stamp.
+        self.depth_frames = deque(maxlen=10)  # (stamp, depth in metres)
+        self.rgb_frames = deque(maxlen=10)  # messages still without a depth frame
         self.latest_depth = None
         self.latest_depth_stamp = None
         self.last_method = None
@@ -90,8 +101,28 @@ class CubeDetector(Node):
             return
         self.latest_depth = depth_to_meters(depth)
         self.latest_depth_stamp = Time.from_msg(message.header.stamp)
+        self.depth_frames.append((self.latest_depth_stamp, self.latest_depth))
+        self.process_pairs()
 
     def image_callback(self, message):
+        if self.latest_depth is None:  # no depth camera (so far): table-plane method
+            self.process_image(message)
+            return
+        self.rgb_frames.append(message)
+        self.process_pairs()
+
+    def process_pairs(self):
+        """Process the newest RGB frame that has a depth frame of the same time."""
+        for i in range(len(self.rgb_frames) - 1, -1, -1):
+            message = self.rgb_frames[i]
+            if self._matching_depth(message, None) is None:
+                continue
+            for _ in range(i + 1):  # this one and the older ones are done
+                self.rgb_frames.popleft()
+            self.process_image(message)
+            return
+
+    def process_image(self, message):
         try:
             image = self.bridge.imgmsg_to_cv2(message, desired_encoding="rgb8")
         except Exception as exc:
@@ -131,6 +162,8 @@ class CubeDetector(Node):
                     break
                 continue
             center, extent = result
+            if np.any(center < self.workspace_min) or np.any(center > self.workspace_max):
+                continue  # outside the arm's workspace (depot background)
             if self.max_blob_extent > 0.0 and extent > self.max_blob_extent:
                 continue  # too large for the cube (e.g. a red drone arm)
             contour, position, method = candidate, center, "depth"
@@ -147,6 +180,8 @@ class CubeDetector(Node):
             position = self.camera.pixel_on_plane(u, v, width, height, self.cube_center_z)
             if position is None:
                 return
+            if np.any(position < self.workspace_min) or np.any(position > self.workspace_max):
+                return  # outside the arm's workspace
 
         if method != self.last_method:
             self.get_logger().info(f"Cube localization method: {method}")
@@ -164,13 +199,14 @@ class CubeDetector(Node):
             self._publish_debug(image, contour, position, message.header, method)
 
     def _matching_depth(self, rgb_message, shape):
-        if self.latest_depth is None:
+        if not self.depth_frames:
             return None
-        age = abs((Time.from_msg(rgb_message.header.stamp) - self.latest_depth_stamp).nanoseconds)
+        stamp = Time.from_msg(rgb_message.header.stamp)
+        age, depth = min(((abs((stamp - t).nanoseconds), d) for t, d in self.depth_frames),
+                         key=lambda item: item[0])
         if age * 1e-9 > self.max_depth_age:
             return None
-        depth = self.latest_depth
-        if depth.shape != shape:
+        if shape is not None and depth.shape != shape:
             depth = cv2.resize(depth, (shape[1], shape[0]), interpolation=cv2.INTER_NEAREST)
         return depth
 

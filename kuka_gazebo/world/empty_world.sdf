@@ -136,8 +136,8 @@
           <always_on>true</always_on>
           <update_rate>10</update_rate>
           <visualize>true</visualize>
-          <!-- RGB publishes at this topic plus /image; depth at the same topic plus /depth_image. -->
-          <topic>/world/empty/model/overhead_camera/link/camera_link/sensor/table_camera</topic>
+          <!-- RGB on /overhead_camera/image, depth on /overhead_camera/depth_image. -->
+          <topic>/overhead_camera</topic>
           <camera>
             <horizontal_fov>1.2</horizontal_fov>
             <image>

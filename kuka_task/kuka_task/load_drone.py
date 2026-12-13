@@ -2,7 +2,7 @@
 
   1. wait until the drone reports "landed" on /quadcopter/mission_state, and read the
      world pose of its payload tray from /quadcopter/tray_pose (both latched topics,
-     published by delivery_mission/drone_mission after it centred on the ArUco pad
+     published by delivery_mission/drone_mission after it centred on the white cross
      with its camera)
   2. vision-guided pick of the cube (the PickCube sequence: home, vision, open,
      pre-grasp, visual correction, descend, close, weld, lift, success check)
@@ -155,7 +155,7 @@ class LoadDrone(PickCube):
         home = np.array(self.param("home_position"), dtype=float)
         self.move(home, yaw, label="home")
 
-        cube = self.averaged("cube_samples", 0.5, 5.0)
+        cube = self.averaged("cube_samples", 0.5, 20.0)
         if cube is None:
             return self.finish(self.drone_attach_state == "attached",
                                "cube not visible after placing; drone joint "

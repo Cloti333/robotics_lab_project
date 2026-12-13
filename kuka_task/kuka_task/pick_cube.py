@@ -294,7 +294,7 @@ class PickCube(Node):
 
     def check_success(self, cube_before):
         time.sleep(0.3)
-        cube_after = self.averaged("cube_samples", 0.3, 5.0)
+        cube_after = self.averaged("cube_samples", 0.3, 20.0)
         with self.lock:
             tcp = None if self.tcp is None else self.tcp.copy()
         if cube_after is None or tcp is None:
