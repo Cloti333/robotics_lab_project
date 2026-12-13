@@ -12,3 +12,4 @@ test_results/backup_*/
 test_results/screens/
 test_results/nav_false_cross_search_view.png
 drone_maps_new/
+test_results/window_test/

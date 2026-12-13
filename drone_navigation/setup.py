@@ -14,6 +14,7 @@ setup(
         ("share/" + package_name, ["package.xml"]),
         (os.path.join("share", package_name, "launch"), glob("launch/*.py")),
         (os.path.join("share", package_name, "config"), glob("config/*")),
+        (os.path.join("share", package_name, "worlds"), glob("worlds/*")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -29,6 +30,8 @@ setup(
             "cloud_slicer = drone_navigation.cloud_slicer:main",
             "layer_mapper = drone_navigation.layer_mapper:main",
             "coverage_explorer = drone_navigation.coverage_explorer:main",
+            "lidar_odom = drone_navigation.lidar_odom:main",
+            "window_referee = drone_navigation.window_referee:main",
         ],
     },
 )

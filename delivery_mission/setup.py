@@ -35,6 +35,7 @@ setup(
     entry_points={
         "console_scripts": [
             "drone_mission = delivery_mission.drone_mission:main",
+            "window_mission = delivery_mission.window_mission:main",
         ],
     },
 )
