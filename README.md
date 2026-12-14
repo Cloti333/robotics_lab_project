@@ -197,19 +197,36 @@ ros2 launch delivery_mission obstacle_course.launch.py
 ros2 launch delivery_mission obstacle_course.launch.py nav_mode:=map
 ```
 
-The height comes from the lidar, x and y from slam_toolbox (AMCL on the saved map) on top of an
-odometry that drifts on purpose. Each was flown once from start to finish (simulated time):
+The drone gets nothing from Gazebo but its sensors and motors, as a real one would:
+
+1. `inertial_odom` (drone_navigation) works out position, speed and attitude from a noisy IMU and
+   the lidar: a Kalman filter that predicts with the IMU, matches every lidar cloud against the
+   surfaces seen before, and takes the height from the floor.
+2. slam_toolbox (AMCL on the saved map) corrects what is left of the drift in x and y.
+3. `flight_controller` (drone_control) turns velocity commands into the speed of the four rotors,
+   250 times a second: velocity, attitude and turning rate loops, then the mixer. Without an
+   estimate it levels and sinks, and after 3 s it stops the motors. `own_controller:=false` uses
+   Gazebo's controller instead, which reads the true attitude and speed.
+
+Only the referee sees the true pose (`/referee/ground_truth`), to measure the errors. One flight
+each, with the windows open (simulated time):
 
 | | Exploring | Saved map |
 |---|---|---|
-| Time, distance | 199 s, 96 m | 147 s, 67 m |
-| From the centre of the white / green cross | 1 / 4 mm | 3 / 5 mm |
-| Smallest distance from an obstacle | 19 cm | 22 cm |
-| Largest position error | 17 cm | 69 cm |
+| Time, distance | 183 s, 91 m | 123 s, 61 m |
+| From the centre of the white / green cross | 12 / 6 mm | 4 / 8 mm |
+| Smallest distance from an obstacle | 38 cm | 23 cm |
+| Position error in x and y, mean / largest | 7 / 14 cm | 12 / 29 cm |
+| Height error, mean / largest | 3 / 25 mm | 2 / 52 mm |
+| Heading error, mean / largest | 0.4 / 1.1 deg | 0.8 / 3.1 deg |
+
+The largest height errors are at the touchdown and last a fraction of a second. The other
+missions (`navigation.launch.py`, the plain delivery) still use Gazebo's exact odometry and its
+controller.
 
 Speed: without windows it is fastest (`gui:=false`); `rviz:=true` opens RViz too. Other options:
 `arm_speed`, `drone_speed`, `near_speed` (next to an obstacle), `climb_speed`, `sweep_speed`, `lidar_rate`, `idle_rate` (Hz of a sensor that is paused) and
-`pause_lidar` (slow from the cross in view to the next take-off). Start the container with
+`pause_lidar` (slow from the touchdown to the next take-off). Start the container with
 `--ipc=host`: its default 64 MB of shared memory are soon full, and then camera images get lost.
 Plug in the laptop charger: on battery the CPU runs at less than half its speed.
 
