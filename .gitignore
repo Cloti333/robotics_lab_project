@@ -4,16 +4,9 @@ build/
 install/
 log/
 .fuel_cache/
-# output of test runs
-test_results/*.log
-test_results/*.patch
-test_results/*_trace.txt
-test_results/backup_*/
-test_results/screens/
-test_results/nav_false_cross_search_view.png
+# output of test flights, and the maps that they save
+test_results/
 drone_maps_new/
-test_results/window_test/
-test_results/obstacle_course/
 
 # Depot model (101 MB): scripts/fetch_depot_model.sh
 /kuka_gazebo/models/depot/*
