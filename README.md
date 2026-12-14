@@ -1,35 +1,107 @@
-# KUKA-ROS2 Gazebo-Fortress
+# A drone and a KUKA arm deliver a package
 
-## Overview
+Two robots work together in a simulated warehouse, with ROS 2 Humble and Gazebo Fortress. A
+**quadcopter** has to fetch a package from a **KUKA arm**, but two walls stand between them. Each wall
+has a single opening, at a different height: the drone has to find them and fly through.
 
-Two robots work together in a Gazebo Fortress warehouse, with ROS 2 Humble: a **quadcopter** finds a white cross on the table of a **KUKA arm** with its camera and lands on it, the arm picks a red cube with its own camera and puts it in the drone's tray, and the drone flies back to its station, marked with a green cross.
+1. The drone takes off from its station, a green cross, without a map. It looks around with its
+   lidar, builds the map and plans a path through the openings.
+2. It finds the white cross on the arm's table with its camera and lands on it.
+3. The arm finds a red cube with its own camera, picks it up and puts it in the drone's tray.
+4. The drone weighs the cube, takes off and flies back to its station.
 
-The drone navigates with Nav2. In the first mission it explores the unknown warehouse and builds the map; in the later ones it uses the saved map. Everything runs in simulation, there is no hardware integration.
+The drone knows only roughly where the arm is. After the first flight the map is saved, and the next
+missions go straight there.
 
-## Quick start
+## How it works
 
-In the ROS 2 Humble container, with this repository mounted as `~/ros2_ws/src`:
+| What | How |
+|---|---|
+| Where am I? | IMU and 3D lidar in a Kalman filter written for this project; slam_toolbox (or AMCL on the saved map) places the drone in the map |
+| Which way? | Nav2, with a map for each of several flight heights: the planner chooses when to climb and descend |
+| Flying | Own controller: velocity, attitude and turning rate loops that set the speed of the four rotors |
+| Vision | Colour and shape, no markers: crosses for the landings, cube and gripper for the arm |
+| Arm | Own computed-torque controller and Cartesian planner |
+| Working together | The drone tells the arm where its tray is, the arm says "loaded", and a load cell under the tray confirms it |
+
+On the course with the walls the drone gets nothing from Gazebo but its simulated sensors and motors.
+Its true position is used only by a referee that measures the errors. What is still simplified: the
+cube is fixed to the gripper and to the tray with a joint (`DetachableJoint`) instead of being held by
+friction, and the sensors are cleaner than real ones.
+
+## Run it from scratch
+
+You need Linux with a desktop, [Docker](https://docs.docker.com/engine/install/), git, and about 10 GB
+of disk. ROS and Gazebo are in the Docker image. Commands marked *host* run on your computer, the
+others inside the container.
+
+**1. Download the project** (*host*). The second script fetches the warehouse model, 82 MB.
 
 ```bash
-cd ~/ros2_ws && source /opt/ros/humble/setup.bash
+git clone https://github.com/Cloti333/robotics_lab_project.git
+cd robotics_lab_project
+./scripts/fetch_depot_model.sh
+```
+
+**2. Build the Docker image** (*host*). The first time it downloads several GB.
+
+```bash
+docker build -t rl_image --build-arg USER_ID=$(id -u) --build-arg GROUP_ID=$(id -g) .
+```
+
+**3. Start the container** (*host*), from the project folder. `xhost` lets it open windows on your
+screen, until you log out or run `xhost -local:`.
+
+```bash
+xhost +local:
+docker run -it --name rl_cont --privileged --net=host --ipc=host \
+  -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:ro \
+  -v "$PWD":/home/user/ros2_ws/src rl_image
+```
+
+Later, `docker start -ai rl_cont` opens the same container again, and `docker exec -it rl_cont bash`
+opens another terminal in it.
+
+**4. Build the workspace** (container)
+
+```bash
+cd ~/ros2_ws
 colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0
 source install/setup.bash
-
-# Mission with the saved map (drone_maps/): straight to the white cross and back
-ros2 launch delivery_mission delivery.launch.py nav_mode:=map
-
-# First mission: explore without a map, then deliver. It saves a new map: give it another
-# folder, or it overwrites drone_maps/
-ros2 launch delivery_mission delivery.launch.py nav_mode:=explore map_dir:=$HOME/ros2_ws/src/drone_maps_new
 ```
 
-To see the maps and the planned path in RViz, in a second terminal:
+**5. First mission: explore and build the map.** The map is saved in
+`test_results/obstacle_course/maps`, over the one of the flight before.
 
 ```bash
-rviz2 -d ~/ros2_ws/src/drone_navigation/config/drone_nav.rviz --ros-args -p use_sim_time:=true
+ros2 launch delivery_mission obstacle_course.launch.py rviz:=true
 ```
 
-If the drone has not taken off after about a minute, Gazebo froze at start-up, which happens now and then: press `Ctrl+C` and launch again.
+**6. Next missions: fly on the saved map**
+
+```bash
+ros2 launch delivery_mission obstacle_course.launch.py nav_mode:=map rviz:=true
+```
+
+The mission is over when the log says `HOME: landed on the green cross`; the `REFEREE` lines then give
+times and errors. Close it with `Ctrl+C`. In RViz the orange trail is the drone's position from IMU and
+lidar alone, the cyan one is the position in the map, and the text above the drone is the distance
+between them. Without windows (`gui:=false`) the simulation is faster.
+
+### The warehouse without walls
+
+The first version of the mission, in the open warehouse. Its map is in the repository (`drone_maps/`),
+so it can start with `map`. It uses Gazebo's exact position and flight controller, not the drone's own.
+
+```bash
+ros2 launch delivery_mission delivery.launch.py nav_mode:=map
+
+# Explore without a map. Give it another folder, or it overwrites drone_maps/
+ros2 launch delivery_mission delivery.launch.py nav_mode:=explore map_dir:=$HOME/ros2_ws/src/drone_maps_new
+
+# Maps and planned path, in a second terminal
+rviz2 -d ~/ros2_ws/src/drone_navigation/config/drone_nav.rviz --ros-args -p use_sim_time:=true
+```
 
 Last test of each mission (13 December 2026, with the Gazebo and RViz windows open):
 
@@ -40,73 +112,39 @@ Last test of each mission (13 December 2026, with the Gazebo and RViz windows op
 | Green cross, landing error | 8 mm | 6 mm |
 | Time from take-off to home, wall clock | 12 min 41 s (exploration: 8 min 56 s) | 3 min 52 s |
 
-Details: [drone and delivery mission](quadcopter_description/README.md), [drone navigation and maps](drone_navigation/README.md), [arm on its own, step by step](RUN_SIMULATION.md).
+### If something goes wrong
 
-## Features
+- **"Another Gazebo simulation is still running"**: an earlier launch did not close. Close it, or in the
+  container run `pkill -9 -f "ign gazebo"`, then launch again.
+- **The drone has not taken off after about a minute**: Gazebo froze at start-up, which happens now and
+  then. `Ctrl+C` and launch again.
+- **No window opens**: run `xhost +local:` again on the host, and check that `DISPLAY` is the same there
+  and in the container.
+- **Very slow**: plug in the laptop charger, and start the container with `--ipc=host`.
 
-- **KUKA Robot Simulation**: View the KUKA arm and Robotiq gripper in Ignition Gazebo Fortress.
-- **ROS 2 Integration**: Utilizes ROS 2 Humble for communication and control.
-- **Robotiq Grippers**: It has Robotiq 2f-85 and 2f-140 integrated to it.
-- **Documentation**: Includes configuration files, launch scripts, and example code to get started quickly.
-
-## Prerequisites
-
-Before you begin, ensure you have met the following requirements:
-
-- **ROS 2 Humble**: Follow the [official ROS 2 installation guide](https://docs.ros.org/en/humble/Installation.html) to install ROS 2 Humble.
-
-## Installation
-
-1. **Clone the Repository**
-
-    ```bash
-    git clone https://github.com/REZ3LIET/KUKA-ROS2.git
-    cd KUKA-ROS2
-    ```
-
-2. **Install Dependencies**
-
-    Ensure you have all necessary dependencies installed:
-
-    ```bash
-    sudo apt-get update
-    sudo apt-get install ros-humble-gz
-    sudo apt-get install ros-humble-cv-bridge ros-humble-ros-gz-bridge ros-humble-message-filters python3-opencv
-    ```
-
-3. **Build the Workspace**
-
-    Navigate to your ROS 2 workspace and build the project:
-
-    ```bash
-    cd your_ros2_workspace
-    colcon build --cmake-args -DAMENT_CMAKE_SYMLINK_INSTALL=0
-    ```
-
-4. **Source the Workspace**
-
-    ```bash
-    source install/setup.bash
-    ```
+More details: [drone and delivery mission](quadcopter_description/README.md),
+[drone navigation and maps](drone_navigation/README.md), [arm on its own, step by step](RUN_SIMULATION.md).
 
 ## Packages
 
 | Package | Contents |
 |---|---|
 | `kuka_description` | KR70 R2100 URDF, Robotiq gripper mount, `tcp` frame, ros2_control + Gazebo plugins (`kr70_r2100_ros2_control.xacro`) |
-| `kuka_gazebo` | Worlds (`depot`: warehouse with the KUKA cell, default; `empty`: table only), RGB-D camera, red cube, bringup launch files |
+| `kuka_gazebo` | Worlds (`depot`: warehouse with the KUKA cell, default; `obstacle`: the same with the two walls; `empty`: table only), RGB-D camera, red cube, bringup launch files |
 | `kuka_vision` | Markerless vision: `/cube/position` and `/gripper/position` from the RGB-D camera |
 | `kuka_control` | `kuka_control/ComputedTorqueController` (ros2_control effort controller plugin, KDL inverse dynamics) and `cartesian_planner` (action server `/move_to_pose`) |
+| `drone_control` | `flight_controller`: from velocity commands to the speed of the four rotors, from the drone's own estimate |
 | `kuka_interfaces` | `MoveToPose.action` |
 | `kuka_task` | `pick_cube`: open, approach, close, lift sequence driven by vision; `load_drone`: loads the cube on the landed drone |
-| `quadcopter_description` | Quadcopter URDF (velocity controller, downward camera, payload detachable joint), spawn launch |
-| `delivery_mission` | Delivery scenario: drone station with a green cross, white landing cross, `drone_mission` node with the markerless cross detector |
+| `quadcopter_description` | Quadcopter URDF (IMU, 3D lidar, downward camera, load cell under the tray, payload detachable joint), spawn launch |
+| `delivery_mission` | The missions: `obstacle_course.launch.py` (with the walls) and `delivery.launch.py` (without), the cross detector, and `payload_scale`, which weighs the cube |
 | `drone_maps` (not a package) | The saved map of the depot, used by `nav_mode:=map` |
-| `drone_navigation` | Drone mapping and navigation: 3D lidar sliced into five flight heights, slam_toolbox, camera-coverage exploration, AMCL on the saved map, Nav2 with the shortest path over all the heights, 3D voxel map ([README](drone_navigation/README.md)) |
+| `drone_navigation` | Drone localization, mapping and navigation: `inertial_odom` (IMU + lidar), 3D lidar sliced into flight heights, slam_toolbox, camera-coverage exploration, AMCL on the saved map, Nav2 with the shortest path over all the heights, 3D voxel map ([README](drone_navigation/README.md)) |
 
-Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-control`, `ros-humble-ros2-controllers`, `ros-humble-kdl-parser`, `ros-humble-realtime-tools`. The drone navigation also needs `ros-humble-navigation2`, `ros-humble-nav2-bringup` and `ros-humble-slam-toolbox`. Gazebo Fortress 6.15 or newer is needed for the detachable-joint attach topic (`ign gazebo --version`).
+All the dependencies are in the [Dockerfile](Dockerfile). Gazebo Fortress 6.15 or newer is needed for the
+detachable-joint attach topic (`ign gazebo --version`).
 
-## Usage
+## The arm on its own
 
 1. Launch the whole pick
 
@@ -183,7 +221,7 @@ Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-co
 
 The depot model (Open Robotics, CC BY 4.0, 101 MB) is not in the repository. Run `scripts/fetch_depot_model.sh` once and build again: it saves the model in `kuka_gazebo/models/depot`, and Gazebo needs no internet. Without it everything still works, but Gazebo downloads 82 MB in every new container, and its window does not respond until it is done.
 
-## Obstacle course (test)
+## The course with the walls in detail
 
 The depot with two walls of boxes between the drone station and the arm. Each wall has one
 opening, at a different height (3.4 m and 2.3 m above the floor) and off to one side.
@@ -207,7 +245,6 @@ The drone gets nothing from Gazebo but its sensors and motors, as a real one wou
    250 times a second: velocity, attitude and turning rate loops, then the mixer. Without an
    estimate it levels and sinks, and after 3 s it stops the motors. `own_controller:=false` uses
    Gazebo's controller instead, which reads the true attitude and speed.
-
 4. A load cell under the tray weighs the cube (`payload_scale`, `/quadcopter/payload/mass`). The
    drone takes off again when the arm says "loaded", which means it is out of the way, and the
    scale shows more than half the cube's 50 g. If the arm says "loaded" and the scale shows
@@ -227,7 +264,7 @@ each, with the windows open (simulated time):
 
 RViz (`rviz:=true`) draws two trails of the drone: orange from IMU and lidar alone, cyan with the
 map (slam_toolbox or AMCL), and above the drone the distance between them. On this course the
-first one is the more exact: 1.1 to 1.5 cm mean error against the true position in three flights,
+first one is the more exact: 1.1 to 1.6 cm mean error against the true position in five flights,
 8 to 14 cm with the map, whose cells are 5 cm and which is itself a little bent. So the distance
 between the trails is mostly the error of the map, not the drift of the odometry. Over longer
 flights the odometry drifts without limit, and the map does not.
@@ -249,6 +286,7 @@ This project is licensed under the Apache 2.0 License. See the [LICENSE](./LICEN
 
 
 ## Acknowledgements
+- The **arm simulation** this project started from: [KUKA-ROS2](https://github.com/REZ3LIET/KUKA-ROS2).
 - The **URDF model** for the KUKA robot was taken from the [kuka_robot_descriptions repository](https://github.com/kroshu/kuka_robot_descriptions). Specifically, it is located in `kuka_robot_descriptions/kuka_iontec_support/urdf/`. 
 - The **descriptions of Robotiq grippers** were taken from the [PickNik Robotics' GitHub repository](https://github.com/PickNikRobotics/ros2_robotiq_gripper/tree/main).
 - [ROS 2](https://index.ros.org/doc/ros2/) for the framework and tools supporting robot development.
