@@ -206,6 +206,8 @@ def setup(context, *args, **kwargs):
                      'pad_world': [*PAD, 0.0], 'start_yaw': start[2]}]),
 
         ]),
+        Node(package='drone_navigation', executable='drift_trails', output='screen',
+             parameters=[sim], condition=IfCondition(lc('rviz'))),
         Node(package='rviz2', executable='rviz2', output='log', parameters=[sim],
              arguments=['-d', os.path.join(nav, 'config', 'obstacle_course.rviz')],
              condition=IfCondition(lc('rviz'))),

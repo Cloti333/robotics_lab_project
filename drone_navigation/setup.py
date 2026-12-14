@@ -33,6 +33,7 @@ setup(
             "lidar_odom = drone_navigation.lidar_odom:main",
             "inertial_odom = drone_navigation.inertial_odom:main",
             "window_referee = drone_navigation.window_referee:main",
+            "drift_trails = drone_navigation.drift_trails:main",
             "course_referee = drone_navigation.course_referee:main",
             "lifecycle_watchdog = drone_navigation.lifecycle_watchdog:main",
             "course_check = drone_navigation.course_check:main",

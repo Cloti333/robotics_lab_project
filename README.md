@@ -202,7 +202,7 @@ The drone gets nothing from Gazebo but its sensors and motors, as a real one wou
 1. `inertial_odom` (drone_navigation) works out position, speed and attitude from a noisy IMU and
    the lidar: a Kalman filter that predicts with the IMU, matches every lidar cloud against the
    surfaces seen before, and takes the height from the floor.
-2. slam_toolbox (AMCL on the saved map) corrects what is left of the drift in x and y.
+2. slam_toolbox (AMCL on the saved map) places the drone in the map, where Nav2 plans.
 3. `flight_controller` (drone_control) turns velocity commands into the speed of the four rotors,
    250 times a second: velocity, attitude and turning rate loops, then the mixer. Without an
    estimate it levels and sinks, and after 3 s it stops the motors. `own_controller:=false` uses
@@ -224,6 +224,13 @@ each, with the windows open (simulated time):
 | Position error in x and y, mean / largest | 7 / 14 cm | 12 / 29 cm |
 | Height error, mean / largest | 3 / 25 mm | 2 / 52 mm |
 | Heading error, mean / largest | 0.4 / 1.1 deg | 0.8 / 3.1 deg |
+
+RViz (`rviz:=true`) draws two trails of the drone: orange from IMU and lidar alone, cyan with the
+map (slam_toolbox or AMCL), and above the drone the distance between them. On this course the
+first one is the more exact: 1.1 to 1.5 cm mean error against the true position in three flights,
+8 to 14 cm with the map, whose cells are 5 cm and which is itself a little bent. So the distance
+between the trails is mostly the error of the map, not the drift of the odometry. Over longer
+flights the odometry drifts without limit, and the map does not.
 
 The largest height errors are at the touchdown and last a fraction of a second. The other
 missions (`navigation.launch.py`, the plain delivery) still use Gazebo's exact odometry and its

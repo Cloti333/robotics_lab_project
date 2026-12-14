@@ -1,11 +1,12 @@
 """Referee of the obstacle course: knows the true pose and every box, only measures.
 
 Prints "REFEREE ..." lines: each wall crossing (which opening, at what height, distance from
-its edges), the smallest distance from anything solid, landings, localization errors. Never
-talks to the drone.
+its edges), the smallest distance from anything solid, landings, localization errors (with the
+map, and what they would be with the odometry alone). Never talks to the drone.
 """
 
 import math
+from collections import deque
 
 import numpy as np
 import rclpy
@@ -49,7 +50,7 @@ class Referee(Node):
         self.start, self.pad = list(g("start")), np.array(g("pad"), dtype=float)
         self.csv = open(g("csv"), "w") if g("csv") else None
         if self.csv:
-            self.csv.write("t,x,y,z,est_x,est_y,est_z,yaw\n")
+            self.csv.write("t,x,y,z,est_x,est_y,est_z,yaw,odom_x,odom_y,odom_z\n")
         self.tf = Buffer()
         self.listener = TransformListener(self.tf, self)
         self.true = None
@@ -58,7 +59,8 @@ class Referee(Node):
         self.margin, self.margin_at = math.inf, None
         self.near = {w["name"]: math.inf for w in self.openings}
         self.length = 0.0
-        self.errors = []
+        self.errors, self.odom_errors = [], []
+        self.history = deque(maxlen=200)  # true (time, pose): the estimate is a little older
         self.sequence = []
         self.create_subscription(Odometry, g("truth_topic"), self.on_odom, 50)
         self.create_subscription(String, "/quadcopter/mission_state", self.on_state, 10)
@@ -71,6 +73,7 @@ class Referee(Node):
         p, q = msg.pose.pose.position, msg.pose.pose.orientation
         new = np.array([p.x, p.y, p.z - self.floor])
         old, self.true, self.yaw = self.true, new, yaw_of_quat(q.x, q.y, q.z, q.w)
+        self.history.append((Time.from_msg(msg.header.stamp).nanoseconds * 1e-9, new, self.yaw))
         if old is None:
             return
         self.length += float(np.linalg.norm(new - old))
@@ -92,30 +95,38 @@ class Referee(Node):
                          "centre {:.2f} m)".format(w["name"], "THROUGH" if ok else "OUTSIDE",
                                                    new[2], w["z"]))
 
-    def estimate(self):
-        try:
-            tf = self.tf.lookup_transform("map", "quadcopter/base_link", Time()).transform
-        except TransformException:
-            return None
-        t, q = tf.translation, tf.rotation
-        self.est_yaw = yaw_of_quat(q.x, q.y, q.z, q.w) + self.start[2]
+    def estimate(self, frame, stamp):
+        """Position in the world, yaw and time of the drone in map or in quadcopter/odom."""
+        tf = self.tf.lookup_transform(frame, "quadcopter/base_link", stamp)
+        t, q = tf.transform.translation, tf.transform.rotation
         c, s = math.cos(self.start[2]), math.sin(self.start[2])
-        return np.array([self.start[0] + c * t.x - s * t.y, self.start[1] + s * t.x + c * t.y, t.z])
+        return (np.array([self.start[0] + c * t.x - s * t.y, self.start[1] + s * t.x + c * t.y, t.z]),
+                yaw_of_quat(q.x, q.y, q.z, q.w) + self.start[2], Time.from_msg(tf.header.stamp))
 
     def sample(self):
-        est = self.estimate()
-        if est is None or self.true is None:
+        if not self.history:
+            return
+        try:
+            est, est_yaw, stamp = self.estimate("map", Time())
+            odom, _, _ = self.estimate("quadcopter/odom", stamp)
+        except TransformException:
+            return
+        # The true pose of the same moment: in 50 ms the drone flies 10 cm
+        t = stamp.nanoseconds * 1e-9
+        when, true, yaw = min(self.history, key=lambda h: abs(h[0] - t))
+        if abs(when - t) > 0.03:
             return
         now = self.get_clock().now().nanoseconds * 1e-9
         if self.t0 is None:
             self.t0 = now
-            self.say(f"start height {self.true[2]:.2f} m above the floor, the drone's estimate "
+            self.say(f"start height {true[2]:.2f} m above the floor, the drone's estimate "
                      f"{est[2]:.2f} m")
-        e = est - self.true
-        turn = math.remainder(self.est_yaw - self.yaw, 2 * math.pi)
+        e = est - true
+        turn = math.remainder(est_yaw - yaw, 2 * math.pi)
         self.errors.append((np.hypot(e[0], e[1]), abs(e[2]), abs(math.degrees(turn))))
+        self.odom_errors.append(np.linalg.norm((odom - true)[:2]))
         if self.csv:
-            self.csv.write(",".join(f"{v:.3f}" for v in (now - self.t0, *self.true, *est, self.yaw)) + "\n")
+            self.csv.write(",".join(f"{v:.3f}" for v in (now - self.t0, *true, *est, yaw, *odom)) + "\n")
             self.csv.flush()
 
     def on_state(self, msg):
@@ -139,6 +150,8 @@ class Referee(Node):
         self.say("localization error x,y mean {:.3f} max {:.3f} m; height mean {:.3f} max {:.3f} m; "
                  "heading mean {:.2f} max {:.2f} deg".format(*(f(e[:, i]) for i in range(3)
                                                               for f in (np.mean, np.max))))
+        self.say("odometry alone, without the map: x,y mean {:.3f} max {:.3f} m".format(
+            np.mean(self.odom_errors), np.max(self.odom_errors)))
 
 
 def main(args=None):
