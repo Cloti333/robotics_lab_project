@@ -26,7 +26,7 @@ def quat_from_rpy(roll, pitch, yaw):
 
 
 class OdomTf(Node):
-    def __init__(self):
+    def __init__(self, subscribe=True):
         super().__init__("odom_tf")
         self.declare_parameter("odom_topic", "/quadcopter/odom")
         self.declare_parameter("odom_frame", "quadcopter/odom")
@@ -36,7 +36,9 @@ class OdomTf(Node):
         self.footprint = self.get_parameter("footprint_frame").value
         self.base = self.get_parameter("base_frame").value
         self.broadcaster = TransformBroadcaster(self)
-        self.create_subscription(Odometry, self.get_parameter("odom_topic").value, self.on_odom, 20)
+        if subscribe:
+            self.create_subscription(
+                Odometry, self.get_parameter("odom_topic").value, self.on_odom, 20)
 
     def on_odom(self, msg):
         p = msg.pose.pose.position

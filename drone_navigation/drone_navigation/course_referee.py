@@ -39,6 +39,7 @@ class Referee(Node):
         p("start", [21.8, 0.0, 3.1416])  # world x, y, yaw of the map frame
         p("pad", [1.3, 0.0])
         p("csv", "")
+        p("truth_topic", "/quadcopter/odom")
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         with open(g("course")) as f:
             course = yaml.safe_load(f)
@@ -59,7 +60,7 @@ class Referee(Node):
         self.length = 0.0
         self.errors = []
         self.sequence = []
-        self.create_subscription(Odometry, "/quadcopter/odom", self.on_odom, 50)
+        self.create_subscription(Odometry, g("truth_topic"), self.on_odom, 50)
         self.create_subscription(String, "/quadcopter/mission_state", self.on_state, 10)
         self.create_timer(0.2, self.sample)
 
@@ -93,9 +94,11 @@ class Referee(Node):
 
     def estimate(self):
         try:
-            t = self.tf.lookup_transform("map", "quadcopter/base_link", Time()).transform.translation
+            tf = self.tf.lookup_transform("map", "quadcopter/base_link", Time()).transform
         except TransformException:
             return None
+        t, q = tf.translation, tf.rotation
+        self.est_yaw = yaw_of_quat(q.x, q.y, q.z, q.w) + self.start[2]
         c, s = math.cos(self.start[2]), math.sin(self.start[2])
         return np.array([self.start[0] + c * t.x - s * t.y, self.start[1] + s * t.x + c * t.y, t.z])
 
@@ -109,7 +112,8 @@ class Referee(Node):
             self.say(f"start height {self.true[2]:.2f} m above the floor, the drone's estimate "
                      f"{est[2]:.2f} m")
         e = est - self.true
-        self.errors.append((np.hypot(e[0], e[1]), abs(e[2])))
+        turn = math.remainder(self.est_yaw - self.yaw, 2 * math.pi)
+        self.errors.append((np.hypot(e[0], e[1]), abs(e[2]), abs(math.degrees(turn))))
         if self.csv:
             self.csv.write(",".join(f"{v:.3f}" for v in (now - self.t0, *self.true, *est, self.yaw)) + "\n")
             self.csv.flush()
@@ -132,8 +136,9 @@ class Referee(Node):
         if self.margin_at is not None:
             self.say("smallest distance from an obstacle {:.2f} m{} at ({:.1f}, {:.1f}, {:.1f})".format(
                 self.margin, "" if self.margin > 0 else " (TOUCHED)", *self.margin_at))
-        self.say("localization error x,y mean {:.3f} max {:.3f} m; height mean {:.3f} max {:.3f} m"
-                 .format(e[:, 0].mean(), e[:, 0].max(), e[:, 1].mean(), e[:, 1].max()))
+        self.say("localization error x,y mean {:.3f} max {:.3f} m; height mean {:.3f} max {:.3f} m; "
+                 "heading mean {:.2f} max {:.2f} deg".format(*(f(e[:, i]) for i in range(3)
+                                                              for f in (np.mean, np.max))))
 
 
 def main(args=None):

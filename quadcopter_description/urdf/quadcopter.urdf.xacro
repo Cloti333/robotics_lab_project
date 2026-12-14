@@ -8,6 +8,7 @@
   <xacro:arg name="use_camera" default="true"/>
   <xacro:arg name="use_lidar" default="true"/>
   <xacro:arg name="lidar_rate" default="10"/>
+  <xacro:arg name="lidar_noise" default="0.0"/>
   <xacro:arg name="camera_rate" default="10"/>
 
   <xacro:include filename="$(find quadcopter_description)/urdf/quadcopter_macro.xacro"/>
@@ -18,5 +19,6 @@
                     use_camera="$(arg use_camera)"
                     use_lidar="$(arg use_lidar)"
                     lidar_rate="$(arg lidar_rate)"
+                    lidar_noise="$(arg lidar_noise)"
                     camera_rate="$(arg camera_rate)"/>
 </robot>

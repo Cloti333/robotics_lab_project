@@ -23,10 +23,10 @@ import cv2
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
-from geometry_msgs.msg import PointStamped
-from nav_msgs.msg import Odometry
+from geometry_msgs.msg import PointStamped, PoseStamped
 from message_filters import ApproximateTimeSynchronizer, SimpleFilter
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 
 from kuka_vision.camera_gate import IMAGE_QOS, CameraGate
@@ -77,9 +77,10 @@ class GripperDetector(Node):
         self.declare_parameter("max_point_spread", 0.2)
         self.declare_parameter("filter_window", 5)
         # Optional moving obstacle to ignore (e.g. the black quadcopter): points within
-        # exclude_radius (m, horizontal) of the pose on this odometry topic and below
-        # exclude_max_height (m) are dropped. Empty topic = no exclusion.
-        self.declare_parameter("exclude_odom_topic", "")
+        # exclude_radius (m, horizontal) of the pose on this topic and below
+        # exclude_max_height (m) are dropped. Empty topic = no exclusion. It is the pose that
+        # the drone itself reports when it has landed (latched).
+        self.declare_parameter("exclude_pose_topic", "")
         self.declare_parameter("exclude_radius", 0.45)
         self.declare_parameter("exclude_max_height", 0.2)
 
@@ -101,8 +102,11 @@ class GripperDetector(Node):
         self.exclude_radius = float(p("exclude_radius"))
         self.exclude_max_height = float(p("exclude_max_height"))
         self.exclude_xy = None
-        if p("exclude_odom_topic"):
-            self.create_subscription(Odometry, p("exclude_odom_topic"), self.on_exclude_odom, 10)
+        if p("exclude_pose_topic"):
+            self.create_subscription(
+                PoseStamped, p("exclude_pose_topic"), self.on_exclude_pose, QoSProfile(
+                    depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                    reliability=ReliabilityPolicy.RELIABLE))
 
         self.bridge = CvBridge()
         self.publisher = self.create_publisher(PointStamped, self.position_topic, 10)
@@ -128,8 +132,8 @@ class GripperDetector(Node):
         self.position_history.clear()
         self.last_pair_time = self.last_detection_time = time.monotonic()
 
-    def on_exclude_odom(self, message):
-        position = message.pose.pose.position
+    def on_exclude_pose(self, message):
+        position = message.pose.position
         self.exclude_xy = np.array([position.x, position.y])
 
     def image_callback(self, rgb_message, depth_message):

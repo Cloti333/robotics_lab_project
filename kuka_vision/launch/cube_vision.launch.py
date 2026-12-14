@@ -74,7 +74,7 @@ def generate_launch_description():
                 "tip_to_center": -0.035,
                 "max_value": 60,
                 # Ignore the black quadcopter (no effect when it is not spawned).
-                "exclude_odom_topic": "/quadcopter/odom",
+                "exclude_pose_topic": "/quadcopter/tray_pose",
                 "exclude_radius": 0.45,
                 "exclude_max_height": 0.2,
             }

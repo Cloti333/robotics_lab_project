@@ -57,6 +57,9 @@ def resample(segments, step=0.1):
 
 
 class CourseMission(WindowMission):
+    # The drone's only position comes from its lidar and IMU: lidar on until the touchdown
+    LIDAR_OFF = ("LANDED", "HOME")
+
     def __init__(self):
         super().__init__()
         p = self.declare_parameter

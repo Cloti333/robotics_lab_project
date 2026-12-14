@@ -81,6 +81,9 @@ def yaw_of(q):
 
 
 class DroneMission(Node):
+    # The camera leads the landing, and nothing moves while the arm loads (param pause_lidar)
+    LIDAR_OFF = ("ALIGN", "LAND", "LANDED", "HOME")
+
     def __init__(self):
         super().__init__("drone_mission")
         p = self.declare_parameter
@@ -298,10 +301,10 @@ class DroneMission(Node):
             self.state_pub.publish(String(data=state.lower()))
 
     def set_sensors(self, state):
-        """The camera leads the landing, and nothing moves while the arm loads: the lidar is
-        paused from ALIGN on, and back before the take-off. The camera looks only for crosses."""
+        """The lidar is paused in the states LIDAR_OFF, and back before the take-off. The camera
+        looks only for crosses."""
         if self.param("pause_lidar"):
-            on = state not in ("ALIGN", "LAND", "LANDED", "HOME")
+            on = state not in self.LIDAR_OFF
             if on != self.lidar_on:
                 self.lidar_on = on
                 self.get_logger().info("Lidar " + ("on" if on else "paused"))

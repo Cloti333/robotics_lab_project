@@ -28,6 +28,7 @@ from delivery_mission import shared_memory
 
 PAD = (1.3, 0.0)  # white cross, world
 FLOOR = -0.8
+TRUTH = '/referee/ground_truth'
 RADIUS = '0.5'  # the propeller tips are at 0.40 m: 10 cm more than in the open depot
 
 
@@ -113,7 +114,9 @@ def setup(context, *args, **kwargs):
             'robot_name': 'quadcopter', 'namespace': 'quadcopter', 'start_gazebo': 'false',
             'world': 'depot',  # not used: else it inherits 'obstacle', which it does not know
             'payload_model': 'red_cube', 'payload_link': 'cube_link',
-            'lidar_rate': lidar_rate})], scoped=True),
+            'lidar_rate': lidar_rate, 'lidar_noise': '0.01',
+            # Gazebo's true pose: only for the referee, no node of the drone reads it
+            'truth_topic': TRUTH})], scoped=True),
         Node(package='kuka_task', executable='load_drone', name='load_drone', output='screen',
              parameters=[sim, {
                  'move_action': '/move_to_pose', 'gripper_action': '/gripper_controller/gripper_cmd',
@@ -135,8 +138,8 @@ def setup(context, *args, **kwargs):
         # Later: when these thirty nodes start together with Gazebo, the arm's plugin may miss the
         # answer with its robot description, and the simulation hangs. The world is still paused.
         TimerAction(period=num('nav_delay'), actions=[
-            Node(package='drone_navigation', executable='lidar_odom', output='screen',
-                 parameters=[sim, {'scale_error': num('scale_error'), 'yaw_drift': num('yaw_drift')}]),
+            Node(package='drone_navigation', executable='inertial_odom', output='screen',
+                 parameters=[sim]),
             Node(package='drone_navigation', executable='cloud_slicer', output='screen',
                  parameters=[sim, band, {'slam_min_z': 1.1, 'slam_max_z': 2.1,
                                          'initial_layer_z': heights[0]}]),
@@ -183,6 +186,7 @@ def setup(context, *args, **kwargs):
             Node(package='drone_navigation', executable='lifecycle_watchdog', output='screen',
                  parameters=[{'groups': managed}]),
             Node(package='delivery_mission', executable='course_mission', output='screen',
+                 condition=IfCondition(lc('mission')),
                  remappings=[('/quadcopter/odom', '/quadcopter/odom_est')],
                  parameters=[sim, band, {
                      'nav_mode': mode, 'goal': goal, 'map_dir': map_dir, 'table_z': -FLOOR,
@@ -204,7 +208,7 @@ def setup(context, *args, **kwargs):
 
         # --- what only the test knows ---
         Node(package='drone_navigation', executable='course_referee', output='screen',
-             parameters=[sim, {'start': start, 'pad': list(PAD), 'csv': lc('csv'),
+             parameters=[sim, {'truth_topic': TRUTH, 'start': start, 'pad': list(PAD), 'csv': lc('csv'),
                                'course': os.path.join(get_package_share_directory('kuka_gazebo'),
                                                       'world', 'obstacle_course.yaml')}]),
     ]
@@ -224,7 +228,7 @@ def generate_launch_description():
         arg('sweep_speed', default_value='0.6', description='Up and down while mapping [m/s]'),
         arg('arm_speed', default_value='0.8', description='Speed of the long arm moves [m/s]'),
         arg('pause_lidar', default_value='true',
-            description='Lidar off from the cross in view to the next take-off'),
+            description='Lidar off from the touchdown to the next take-off'),
         arg('lidar_rate', default_value='', description='Hz (default: 5 on the map, 10 exploring)'),
         arg('idle_rate', default_value='0.5', description='Hz of a sensor that is paused'),
         arg('drone_x', default_value='21.8', description='Drone station, world'),
@@ -234,10 +238,9 @@ def generate_launch_description():
         arg('layer_heights', default_value='0.6 1.0 1.4 1.8 2.2 2.6 3.0 3.4 3.8 4.2 4.6',
             description='Flight heights above the floor'),
         arg('band_half', default_value='0.3'),
-        arg('scale_error', default_value='0.02', description='Odometry drift: 2 cm per metre'),
-        arg('yaw_drift', default_value='0.002', description='Odometry drift: rad per metre'),
         arg('map_dir', default_value='~/ros2_ws/src/test_results/obstacle_course/maps'),
         arg('csv', default_value=''),
+        arg('mission', default_value='true', description='false: only the drone, for tests'),
         arg('nav_delay', default_value='6.0', description='s between Gazebo and the navigation'),
         OpaqueFunction(function=setup),
     ])

@@ -41,6 +41,21 @@
   <xacro:property name="moment_constant" value="0.016"/>
   <xacro:property name="max_rot_velocity" value="1000.0"/>
 
+  <xacro:macro name="imu_noise" params="stddev bias">
+    <x><noise type="gaussian">
+      <mean>0</mean><stddev>${stddev}</stddev>
+      <bias_mean>0</bias_mean><bias_stddev>${bias}</bias_stddev>
+    </noise></x>
+    <y><noise type="gaussian">
+      <mean>0</mean><stddev>${stddev}</stddev>
+      <bias_mean>0</bias_mean><bias_stddev>${bias}</bias_stddev>
+    </noise></y>
+    <z><noise type="gaussian">
+      <mean>0</mean><stddev>${stddev}</stddev>
+      <bias_mean>0</bias_mean><bias_stddev>${bias}</bias_stddev>
+    </noise></z>
+  </xacro:macro>
+
   <xacro:macro name="box_inertial" params="m x y z *origin">
     <inertial>
       <xacro:insert_block name="origin"/>
@@ -143,7 +158,7 @@
     </gazebo>
   </xacro:macro>
 
-  <xacro:macro name="quadcopter" params="namespace payload_model payload_link use_camera use_lidar:=true lidar_rate:=10 camera_rate:=10">
+  <xacro:macro name="quadcopter" params="namespace payload_model payload_link use_camera use_lidar:=true lidar_rate:=10 camera_rate:=10 lidar_noise:=0.0">
     <xacro:property name="ns" value="${namespace}"/>
 
     <link name="base_link">
@@ -380,10 +395,34 @@
               <max>20.0</max>
               <resolution>0.01</resolution>
             </range>
+            <noise><type>gaussian</type><mean>0</mean><stddev>${lidar_noise}</stddev></noise>
           </lidar>
         </sensor>
       </gazebo>
     </xacro:if>
+
+    <!--
+      IMU at the centre of base_link, 125 Hz on /<ns>/imu: gyroscope and accelerometer with the
+      noise and the unknown constant bias of a cheap MEMS sensor. No orientation: a real one
+      does not measure it either. Needs the Imu system in the world file.
+    -->
+    <gazebo reference="base_link">
+      <sensor name="imu" type="imu">
+        <always_on>true</always_on>
+        <update_rate>125</update_rate>
+        <topic>/${ns}/imu</topic>
+        <ignition_frame_id>${ns}/base_link</ignition_frame_id>
+        <enable_orientation>false</enable_orientation>
+        <imu>
+          <angular_velocity>
+            <xacro:imu_noise stddev="0.002" bias="0.005"/>
+          </angular_velocity>
+          <linear_acceleration>
+            <xacro:imu_noise stddev="0.03" bias="0.05"/>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </gazebo>
 
     <!-- Ground-truth odometry on /model/<model name>/odometry -->
     <gazebo>

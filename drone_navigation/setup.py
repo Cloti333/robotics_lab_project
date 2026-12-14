@@ -31,6 +31,7 @@ setup(
             "layer_mapper = drone_navigation.layer_mapper:main",
             "coverage_explorer = drone_navigation.coverage_explorer:main",
             "lidar_odom = drone_navigation.lidar_odom:main",
+            "inertial_odom = drone_navigation.inertial_odom:main",
             "window_referee = drone_navigation.window_referee:main",
             "course_referee = drone_navigation.course_referee:main",
             "lifecycle_watchdog = drone_navigation.lifecycle_watchdog:main",

@@ -10,6 +10,7 @@ ROS topics (namespace defaults to "quadcopter"):
   /quadcopter/cmd_vel              geometry_msgs/Twist   -> velocity controller
   /quadcopter/enable               std_msgs/Bool         -> arm (true) / disarm the motors
   /quadcopter/odom                 nav_msgs/Odometry     <- ground-truth odometry
+  /quadcopter/imu                  sensor_msgs/Imu       <- gyroscope and accelerometer, with noise
   /quadcopter/joint_states         sensor_msgs/JointState (rotors) -> robot_state_publisher
   /quadcopter/payload/attach       std_msgs/Empty        -> weld the payload to the tray
   /quadcopter/payload/detach       std_msgs/Empty        -> release it
@@ -58,6 +59,7 @@ def launch_setup(context, *args, **kwargs):
         ' use_camera:=', 'true' if use_camera else 'false',
         ' use_lidar:=', 'true' if use_lidar else 'false',
         ' lidar_rate:=', LaunchConfiguration('lidar_rate'),
+        ' lidar_noise:=', LaunchConfiguration('lidar_noise'),
         ' camera_rate:=', LaunchConfiguration('camera_rate'),
     ]), value_type=str)
 
@@ -137,6 +139,7 @@ def launch_setup(context, *args, **kwargs):
         f'/{ns}/enable@std_msgs/msg/Bool]ignition.msgs.Boolean',
         f'/model/{name}/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
         f'/{ns}/joint_states@sensor_msgs/msg/JointState[ignition.msgs.Model',
+        f'/{ns}/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU',
         f'/{ns}/payload/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
         f'/{ns}/payload/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
         f'/{ns}/payload/attach_state@std_msgs/msg/String[ignition.msgs.StringMsg',
@@ -158,7 +161,8 @@ def launch_setup(context, *args, **kwargs):
         executable='parameter_bridge',
         name='quadcopter_bridge',
         arguments=bridge_args + [
-            '--ros-args', '-r', f'/model/{name}/odometry:=/{ns}/odom'],
+            '--ros-args', '-r', f'/model/{name}/odometry:='
+            + (LaunchConfiguration('truth_topic').perform(context) or f'/{ns}/odom')],
         parameters=[{'use_sim_time': use_sim_time}],
         output='screen'))
     if sensor_args:
@@ -196,6 +200,9 @@ def generate_launch_description():
         DeclareLaunchArgument('use_lidar', default_value='true',
                               description='3D lidar, point cloud on /<ns>/lidar/points'),
         DeclareLaunchArgument('lidar_rate', default_value='10', description='Hz'),
+        DeclareLaunchArgument('lidar_noise', default_value='0.0', description='Of the range [m]'),
+        DeclareLaunchArgument('truth_topic', default_value='',
+                              description='Gazebo true pose (default /<ns>/odom)'),
         DeclareLaunchArgument('camera_rate', default_value='10', description='Hz'),
         DeclareLaunchArgument('release_payload_at_start', default_value='true',
                               description='Detach the payload welded at startup by Fortress'),
