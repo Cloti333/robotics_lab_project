@@ -1,6 +1,6 @@
 # How to run the KUKA vision-guided pick simulation
 
-This guide is for the arm on its own. For the whole mission with the drone, see the quick start in [README.md](README.md).
+This guide is for the arm on its own. For the whole mission with the drone, see [README.md](README.md).
 
 These steps were tested on 2026-12-09 (ROS 2 Humble, Gazebo Fortress 6.18) in the empty world (`world:=empty`): all 3 test runs ended with `PICK RESULT: SUCCESS`. In the depot world, the default, the same pick was tested on 2026-12-13 as part of the delivery mission.
 

@@ -175,7 +175,7 @@ Saved-map mission, 13 December 2026 (shortened):
 [drone_mission]: HOME: landed on the green cross (6 mm from its centre)
 ```
 
-In explore mode there are also `White cross found by the camera at (1.30, -0.00): exploration stopped` and, at the end, `Maps: Saved layers.npz, ...`. Both modes have been tested in Gazebo in the depot world; the results are in the [main README](../README.md).
+In explore mode there are also `White cross found by the camera at (1.30, -0.00): exploration stopped` and, at the end, `Maps: Saved layers.npz, ...`. Both modes have been tested in Gazebo in the depot world; the results are in the [course notes](../docs/obstacle_course.md#the-warehouse-without-walls).
 
 ### Notes from testing
 
