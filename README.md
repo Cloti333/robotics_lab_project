@@ -18,21 +18,22 @@ cleaner than real ones.
 
 You need Linux with a desktop, git, [Docker](https://docs.docker.com/engine/install/) and about 10 GB of disk.
 
-**On your computer**
+**On your computer.** Clone into your home folder: the run script looks for the project there.
 
 ```bash
+cd ~
 git clone https://github.com/Cloti333/robotics_lab_project.git
 cd robotics_lab_project
 ./scripts/fetch_depot_model.sh    # warehouse model, 82 MB
-docker build -t rl_image --build-arg USER_ID=$(id -u) --build-arg GROUP_ID=$(id -g) .
 
-xhost +local:                     # lets the container open windows
-docker run -it --name rl_cont --privileged --net=host --ipc=host \
-  -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:ro \
-  -v "$PWD":/home/user/ros2_ws/src rl_image
+cd docker
+./docker_build_image.sh rl_image                                   # downloads several GB
+./docker_run_container.sh rl_image rl_cont robotics_lab_project    # image, container, folder
 ```
 
-Next time: `docker start -ai rl_cont`. For another terminal: `docker exec -it rl_cont bash`.
+Another terminal in the same container: `./docker_connect.sh rl_cont`. The container is deleted when you
+leave its first terminal: your files and maps stay in the project folder, but build the workspace again
+next time.
 
 **In the container**
 
@@ -59,8 +60,8 @@ map. `gui:=false` runs without the Gazebo window, and faster.
 |---|---|
 | "Another Gazebo simulation is still running" | Close it, or `pkill -9 -f "ign gazebo"` in the container |
 | No take-off after a minute | Gazebo froze at start-up: `Ctrl+C` and launch again |
-| No window opens | `xhost +local:` again on your computer |
-| Very slow | Plug in the charger; start the container with `--ipc=host` |
+| No window opens | `xhost +local:` on your computer |
+| Very slow | Plug in the charger |
 
 ## Results
 
@@ -99,4 +100,5 @@ This project is licensed under the Apache 2.0 License. See the [LICENSE](./LICEN
 Started from [KUKA-ROS2](https://github.com/REZ3LIET/KUKA-ROS2). KUKA model from
 [kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions), grippers from
 [ros2_robotiq_gripper](https://github.com/PickNikRobotics/ros2_robotiq_gripper), warehouse from
-[Open Robotics](kuka_gazebo/models/depot/ATTRIBUTION.md) (CC BY 4.0). Thank you to the authors.
+[Open Robotics](kuka_gazebo/models/depot/ATTRIBUTION.md) (CC BY 4.0), Docker scripts from the
+[Robotics Lab course](https://github.com/RoboticsLab2026/ros2_docker_scripts). Thank you to the authors.

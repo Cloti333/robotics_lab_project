@@ -59,7 +59,7 @@ ENV HOME=/home/user
 ENV ROS_DISTRO=humble
 
 #Non root user with your own UID and GID, so that the files of the mounted folder stay yours:
-#   docker build -t rl_image --build-arg USER_ID=$(id -u) --build-arg GROUP_ID=$(id -g) .
+#docker_build_image.sh passes them
 ARG USER_ID=1000
 ARG GROUP_ID=1000
 RUN addgroup --gid $GROUP_ID user \
