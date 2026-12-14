@@ -32,6 +32,8 @@ setup(
             "coverage_explorer = drone_navigation.coverage_explorer:main",
             "lidar_odom = drone_navigation.lidar_odom:main",
             "window_referee = drone_navigation.window_referee:main",
+            "course_referee = drone_navigation.course_referee:main",
+            "course_check = drone_navigation.course_check:main",
         ],
     },
 )

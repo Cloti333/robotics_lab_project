@@ -36,6 +36,7 @@ setup(
         "console_scripts": [
             "drone_mission = delivery_mission.drone_mission:main",
             "window_mission = delivery_mission.window_mission:main",
+            "course_mission = delivery_mission.course_mission:main",
         ],
     },
 )

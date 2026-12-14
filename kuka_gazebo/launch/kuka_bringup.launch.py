@@ -226,8 +226,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('ign_gz', default_value='True'),
-        DeclareLaunchArgument('world', default_value='depot', choices=['depot', 'empty'],
-                              description='depot: warehouse world, empty: table only'),
+        DeclareLaunchArgument('world', default_value='depot', choices=['depot', 'empty', 'obstacle'],
+                              description='depot: warehouse world, empty: table only, '
+                                          'obstacle: depot with the obstacle course'),
         DeclareLaunchArgument('gui', default_value='true',
                               description='Open the Gazebo window (false = headless server)'),
         DeclareLaunchArgument('use_sim_time', default_value='True'),

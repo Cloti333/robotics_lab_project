@@ -1,0 +1,152 @@
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+Visualization Manager:
+  Class: ''
+  Displays:
+  - Class: rviz_default_plugins/Grid
+    Name: Grid
+    Enabled: false
+    Value: false
+    Cell Size: 1
+    Plane Cell Count: 60
+  - Class: rviz_default_plugins/Map
+    Name: SLAM map
+    Enabled: true
+    Value: true
+    Alpha: 0.8
+    Color Scheme: map
+    Draw Behind: true
+    Topic:
+      Depth: 5
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /map
+  - Class: rviz_default_plugins/Map
+    Name: Map at the flight height
+    Enabled: false
+    Value: false
+    Alpha: 0.35
+    Color Scheme: costmap
+    Draw Behind: true
+    Topic:
+      Depth: 5
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /nav_map
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Voxel map
+    Enabled: true
+    Value: true
+    Style: Boxes
+    Size (m): 0.1
+    Alpha: 0.8
+    Decay Time: 0
+    Color Transformer: AxisColor
+    Axis: Z
+    Autocompute Value Bounds:
+      Value: true
+    Position Transformer: XYZ
+    Topic:
+      Depth: 5
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /drone_map/voxels
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Lidar
+    Enabled: true
+    Value: true
+    Style: Boxes
+    Size (m): 0.04
+    Alpha: 0.8
+    Decay Time: 0
+    Color Transformer: FlatColor
+    Color: 255; 85; 0
+    Position Transformer: XYZ
+    Topic:
+      Depth: 5
+      Durability Policy: Volatile
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Value: /quadcopter/lidar/points
+  - Class: rviz_default_plugins/LaserScan
+    Name: Nav scan
+    Enabled: true
+    Value: true
+    Style: Boxes
+    Size (m): 0.08
+    Color Transformer: FlatColor
+    Color: 0; 255; 255
+    Position Transformer: XYZ
+    Topic:
+      Depth: 5
+      Durability Policy: Volatile
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Value: /quadcopter/nav_scan
+  - Class: rviz_default_plugins/Path
+    Name: Nav2 plan
+    Enabled: true
+    Value: true
+    Color: 25; 255; 0
+    Line Style: Billboards
+    Line Width: 0.08
+    Topic:
+      Depth: 5
+      Durability Policy: Volatile
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /plan
+  - Class: rviz_default_plugins/Path
+    Name: Multi-height route
+    Enabled: true
+    Value: true
+    Color: 255; 0; 255
+    Line Style: Billboards
+    Line Width: 0.1
+    Topic:
+      Depth: 1
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /quadcopter/route
+  - Class: rviz_default_plugins/RobotModel
+    Name: Drone
+    Enabled: true
+    Value: true
+    Description Source: Topic
+    TF Prefix: quadcopter
+    Description Topic:
+      Depth: 5
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /quadcopter/robot_description
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 20
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/FocusCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 34.0
+      Focal Point:
+        X: 11.0
+        Y: 0.0
+        Z: 0.5
+      Pitch: 1.0
+      Yaw: 4.712
+      Target Frame: map
+      Value: Orbit (rviz)
+Window Geometry:
+  Height: 900
+  Width: 1400

@@ -45,6 +45,31 @@ def floor_height(points, min_points=30, bin_size=0.05, radius=8.0):
     return -float(np.median(floor[:, 2]))
 
 
+class SurfaceTracker:
+    """Height above the floor when the floor itself is hidden (drone low over a large table).
+
+    The lowest surface in view then jumps from the floor to the tabletop between two clouds.
+    The drone cannot move that fast, so the jump is the height of that surface, and it is
+    added until the floor is back in view."""
+
+    def __init__(self, max_step=0.25):
+        self.max_step = max_step
+        self.surface = 0.0
+        self.height = None
+        self.rate = 0.0  # m per cloud
+
+    def update(self, measured):
+        last = self.height
+        if last is not None:
+            if abs(measured - self.height) < self.max_step:
+                self.surface = 0.0  # the floor
+            elif abs(measured + self.surface - self.height) >= self.max_step:
+                self.surface = last + self.rate - measured
+        self.height = measured + self.surface
+        self.rate = 0.0 if last is None else self.height - last
+        return self.height
+
+
 class Drift:
     """Integrates the true motion with a scale and a heading error, from (0, 0, 0)."""
 
@@ -79,6 +104,7 @@ class LidarOdom(OdomTf):
                            float(self.get_parameter("yaw_drift").value))
         self.offset = np.array(self.get_parameter("lidar_offset").value)
         self.height = None
+        self.tracker = SurfaceTracker()
         self.attitude = deque(maxlen=200)  # (stamp, rotation without yaw)
         self.pub = self.create_publisher(Odometry, self.get_parameter("estimate_topic").value, 20)
         self.create_subscription(PointCloud2, self.get_parameter("cloud_topic").value,
@@ -101,7 +127,10 @@ class LidarOdom(OdomTf):
             return
         if self.height is None:
             self.get_logger().info(f"Floor found: the drone is {height:.2f} m above it")
-        self.height = height
+        before = self.tracker.surface
+        self.height = self.tracker.update(height)
+        if abs(self.tracker.surface - before) > 0.05:
+            self.get_logger().info(f"Lowest surface in view: {self.tracker.surface:.2f} m above the floor")
 
     def on_odom(self, msg):
         q = msg.pose.pose.orientation

@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from drone_navigation.lidar_odom import Drift, floor_height
+from drone_navigation.lidar_odom import Drift, SurfaceTracker, floor_height
 
 
 def scan(height, wall_x=6.0, window=None, max_range=20.0):
@@ -45,3 +45,16 @@ def test_drift():
     x, y, turn = d.update(-6.0, 3.0, math.pi / 2)
     assert abs(x - 2.04) < 1e-9 and abs(y) < 1e-9  # 2 m forward in the start frame
     assert abs(turn + math.pi / 2) < 1e-9
+
+
+def test_table_below_the_drone():
+    t = SurfaceTracker()
+    z = 1.7
+    while z > 0.86:  # descend on a 0.8 m table; below 1.1 m the floor is hidden
+        assert abs(t.update(z if z > 1.1 else z - 0.8) - z) < 0.04
+        z -= 0.02
+    assert abs(t.surface - 0.8) < 0.04
+    while z < 1.7:
+        assert abs(t.update(z if z > 1.1 else z - 0.8) - z) < 0.04
+        z += 0.02
+    assert t.surface == 0.0
