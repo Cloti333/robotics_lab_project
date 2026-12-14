@@ -1,6 +1,6 @@
 """Odometry from the drone's own sensors: IMU + 3D lidar (lidar_inertial), nothing from Gazebo.
 
-  in    /quadcopter/imu            gyroscope and accelerometer, 125 Hz, noise and bias
+  in    /quadcopter/imu            gyroscope and accelerometer, 250 Hz, noise and bias
         /quadcopter/lidar/points
         /quadcopter/enable         the drone's own motor command: motors off = it stands still
   out   /quadcopter/odom_est       pose in quadcopter/odom, speed in the body frame
@@ -77,7 +77,7 @@ class InertialOdom(OdomTf):
         self.motors = False
         self.times, self.history = [], []  # sample times; (gyro, acc, still, state after it)
         self.waiting = None  # cloud newer than the last IMU sample
-        self.count = 0
+        self.half = None
         self.lost_since = None
         name = lambda n: self.get_parameter(n).value  # noqa: E731
         self.pub = self.create_publisher(Odometry, name("estimate_topic"), 20)
@@ -98,7 +98,13 @@ class InertialOdom(OdomTf):
     def on_imu(self, msg):
         t = self.seconds(msg.header.stamp)
         w, a = msg.angular_velocity, msg.linear_acceleration
-        gyro, acc = np.array([w.x, w.y, w.z]), np.array([a.x, a.y, a.z])
+        # 250 Hz for the flight controller, half of it is enough here: mean of two samples
+        sample = np.array([w.x, w.y, w.z, a.x, a.y, a.z])
+        if self.half is None:
+            self.half = sample
+            return
+        sample, self.half = 0.5 * (sample + self.half), None
+        gyro, acc = sample[:3], sample[3:]
         if not self.running:
             self.rest.append((t, gyro, acc))
             self.rest = self.rest[-125:]
@@ -112,9 +118,7 @@ class InertialOdom(OdomTf):
             self.on_cloud(cloud)
         if len(self.times) > 250:
             del self.times[:100], self.history[:100]
-        self.count += 1
-        if self.count % 2 == 0:
-            self.publish(msg.header.stamp, gyro)
+        self.publish(msg.header.stamp, gyro)
 
     def step(self, t, dt, gyro, acc, still):
         f = self.filter

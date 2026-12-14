@@ -17,7 +17,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     AppendEnvironmentVariable, DeclareLaunchArgument, GroupAction, IncludeLaunchDescription,
-    OpaqueFunction, TimerAction)
+    OpaqueFunction, SetEnvironmentVariable, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -116,7 +116,9 @@ def setup(context, *args, **kwargs):
             'payload_model': 'red_cube', 'payload_link': 'cube_link',
             'lidar_rate': lidar_rate, 'lidar_noise': '0.01',
             # Gazebo's true pose: only for the referee, no node of the drone reads it
-            'truth_topic': TRUTH})], scoped=True),
+            'truth_topic': TRUTH, 'own_controller': lc('own_controller')})], scoped=True),
+        Node(package='drone_control', executable='flight_controller', output='screen',
+             parameters=[sim], condition=IfCondition(lc('own_controller'))),
         Node(package='kuka_task', executable='load_drone', name='load_drone', output='screen',
              parameters=[sim, {
                  'move_action': '/move_to_pose', 'gripper_action': '/gripper_controller/gripper_cmd',
@@ -217,6 +219,9 @@ def setup(context, *args, **kwargs):
 def generate_launch_description():
     arg = DeclareLaunchArgument
     return LaunchDescription([
+        # Gazebo's messages (gyroscope, motors) stay inside the computer: on the network address
+        # they stop for seconds whenever the Wi-Fi reconnects, and the drone falls
+        SetEnvironmentVariable('IGN_IP', '127.0.0.1'),
         arg('nav_mode', default_value='explore', choices=['explore', 'map'],
             description='explore: no map, scan and plan on the way; map: saved map + AMCL'),
         arg('gui', default_value='true', description='Gazebo window (false: much faster)'),
@@ -240,6 +245,8 @@ def generate_launch_description():
         arg('band_half', default_value='0.3'),
         arg('map_dir', default_value='~/ros2_ws/src/test_results/obstacle_course/maps'),
         arg('csv', default_value=''),
+        arg('own_controller', default_value='true',
+            description='Motors from the own estimate; false: the Gazebo controller (true state)'),
         arg('mission', default_value='true', description='false: only the drone, for tests'),
         arg('nav_delay', default_value='6.0', description='s between Gazebo and the navigation'),
         OpaqueFunction(function=setup),

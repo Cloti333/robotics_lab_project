@@ -34,12 +34,17 @@ def with_fuel_model(text):
 
 def already_running():
     """True if a Gazebo server answers (same IGN_PARTITION, also from another container)."""
-    try:
-        topics = subprocess.run(['ign', 'topic', '-l'], capture_output=True, text=True,
-                                timeout=10).stdout
-    except subprocess.TimeoutExpired:
-        return False
-    return any(t.startswith('/world/') for t in topics.split())
+    # On the network address and on the internal one (IGN_IP, see obstacle_course.launch.py)
+    outside = {k: v for k, v in os.environ.items() if k != 'IGN_IP'}
+    for env in (outside, {**outside, 'IGN_IP': '127.0.0.1'}):
+        try:
+            topics = subprocess.run(['ign', 'topic', '-l'], capture_output=True, text=True,
+                                    timeout=10, env=env).stdout
+        except subprocess.TimeoutExpired:
+            continue
+        if any(t.startswith('/world/') for t in topics.split()):
+            return True
+    return False
 
 
 def start_server(context):

@@ -21,6 +21,7 @@
   <exec_depend>kuka_task</exec_depend>
   <exec_depend>quadcopter_description</exec_depend>
   <exec_depend>drone_navigation</exec_depend>
+  <exec_depend>drone_control</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>python3-yaml</exec_depend>

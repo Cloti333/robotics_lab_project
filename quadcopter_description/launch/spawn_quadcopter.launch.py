@@ -60,6 +60,7 @@ def launch_setup(context, *args, **kwargs):
         ' use_lidar:=', 'true' if use_lidar else 'false',
         ' lidar_rate:=', LaunchConfiguration('lidar_rate'),
         ' lidar_noise:=', LaunchConfiguration('lidar_noise'),
+        ' own_controller:=', LaunchConfiguration('own_controller'),
         ' camera_rate:=', LaunchConfiguration('camera_rate'),
     ]), value_type=str)
 
@@ -201,6 +202,9 @@ def generate_launch_description():
                               description='3D lidar, point cloud on /<ns>/lidar/points'),
         DeclareLaunchArgument('lidar_rate', default_value='10', description='Hz'),
         DeclareLaunchArgument('lidar_noise', default_value='0.0', description='Of the range [m]'),
+        DeclareLaunchArgument('own_controller', default_value='false',
+                              description='true: no Gazebo controller, drone_control commands the '
+                                          'motors'),
         DeclareLaunchArgument('truth_topic', default_value='',
                               description='Gazebo true pose (default /<ns>/odom)'),
         DeclareLaunchArgument('camera_rate', default_value='10', description='Hz'),
