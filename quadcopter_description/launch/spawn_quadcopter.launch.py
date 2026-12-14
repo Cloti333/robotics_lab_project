@@ -69,8 +69,8 @@ def launch_setup(context, *args, **kwargs):
             get_package_share_directory('kuka_gazebo'), 'world', f'{world_name}_world.sdf')
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
-                get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
-            launch_arguments={'gz_args': [world, ' -v1', '' if is_true(context, 'gui') else ' -s']}.items()))  # starts paused
+                get_package_share_directory('kuka_gazebo'), 'launch', 'gazebo.launch.py')),
+            launch_arguments={'sdf_file': world, 'window': LaunchConfiguration('gui')}.items()))  # starts paused
         actions.append(Node(
             package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge',
             arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock'],

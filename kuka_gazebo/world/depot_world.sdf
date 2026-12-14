@@ -65,11 +65,11 @@
         depot frame (x, y) = world (x - 9.0, y)
       The racks, boxes and pillars are in the populated half (world x > 9). The drone
       station is spawned there by delivery_mission (default world (20.5, 1.3)).
-      The Fuel model is downloaded on the first run (internet needed) and cached in
-      ~/.ignition/fuel. The Husky of the original world is not included.
+      The model is in kuka_gazebo/models/depot (no download). The Husky of the original
+      world is not included.
     -->
     <include>
-      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot</uri>
+      <uri>model://depot</uri>
       <name>depot</name>
       <pose>9.0 0.0 -0.8 0 0 0</pose>
     </include>

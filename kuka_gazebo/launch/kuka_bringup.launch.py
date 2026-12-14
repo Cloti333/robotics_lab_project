@@ -26,7 +26,7 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, LaunchConfiguration, PythonExpression
+from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -191,9 +191,8 @@ def generate_launch_description():
 
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
-            get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': world + [' -v1', PythonExpression(
-            ["'' if '", LaunchConfiguration('gui'), "'.lower() in ('true', '1') else ' -s'"])]}.items(),
+            get_package_share_directory('kuka_gazebo'), 'launch', 'gazebo.launch.py')),
+        launch_arguments={'sdf_file': world, 'window': LaunchConfiguration('gui')}.items(),
         condition=IfCondition(ign_gz))
 
     # /clock at clock_rate Hz of simulated time (see clock_throttle.cpp)

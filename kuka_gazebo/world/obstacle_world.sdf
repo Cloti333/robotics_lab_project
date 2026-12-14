@@ -70,7 +70,7 @@
           <geometry>
             <mesh>
               <scale>0.6 0.6 0.6</scale>
-              <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/meshes/Depot.dae</uri>
+              <uri>model://depot/meshes/Depot.dae</uri>
               <submesh><name>WALLS</name><center>false</center></submesh>
             </mesh>
           </geometry>
@@ -78,10 +78,10 @@
             <diffuse>1 1 1 1</diffuse>
             <specular>0.3 0.3 0.3 1</specular>
             <pbr><metal>
-              <albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/WALLS_Albedo.png</albedo_map>
-              <normal_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/WALLS_Normal.png</normal_map>
-              <metalness_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/WALLS_Metalness.png</metalness_map>
-              <roughness_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/WALLS_Roughness.png</roughness_map>
+              <albedo_map>model://depot/materials/textures/WALLS_Albedo.png</albedo_map>
+              <normal_map>model://depot/materials/textures/WALLS_Normal.png</normal_map>
+              <metalness_map>model://depot/materials/textures/WALLS_Metalness.png</metalness_map>
+              <roughness_map>model://depot/materials/textures/WALLS_Roughness.png</roughness_map>
             </metal></pbr>
           </material>
         </visual>
@@ -89,7 +89,7 @@
           <geometry>
             <mesh>
               <scale>0.6 0.6 0.6</scale>
-              <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/meshes/Depot.dae</uri>
+              <uri>model://depot/meshes/Depot.dae</uri>
               <submesh><name>FLOOR</name><center>false</center></submesh>
             </mesh>
           </geometry>
@@ -97,10 +97,10 @@
             <diffuse>1 1 1 1</diffuse>
             <specular>0.3 0.3 0.3 1</specular>
             <pbr><metal>
-              <albedo_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/FLOOR_Albedo.png</albedo_map>
-              <normal_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/FLOOR_Normal.png</normal_map>
-              <metalness_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/FLOOR_Metalness.png</metalness_map>
-              <roughness_map>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot/6/files/materials/textures/FLOOR_Roughness.png</roughness_map>
+              <albedo_map>model://depot/materials/textures/FLOOR_Albedo.png</albedo_map>
+              <normal_map>model://depot/materials/textures/FLOOR_Normal.png</normal_map>
+              <metalness_map>model://depot/materials/textures/FLOOR_Metalness.png</metalness_map>
+              <roughness_map>model://depot/materials/textures/FLOOR_Roughness.png</roughness_map>
             </metal></pbr>
           </material>
         </visual>

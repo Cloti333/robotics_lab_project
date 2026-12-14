@@ -35,7 +35,7 @@ ros2 launch kuka_gazebo kuka_bringup.launch.py
 
 This single launch file does the following:
 
-1. Starts Gazebo **paused** with the depot world (warehouse, table, overhead RGB-D camera) and spawns the red cube at (0.9, 0.35, 0.02). The first launch downloads the depot model from Gazebo Fuel (see README, "Depot world").
+1. Starts Gazebo **paused** with the depot world (warehouse, table, overhead RGB-D camera) and spawns the red cube at (0.9, 0.35, 0.02).
 2. Spawns the KUKA KR70 + Robotiq 2F-85 in its home pose and starts `robot_state_publisher`.
 3. Starts the bridges for the clock, the RGB-D camera and the gripper attach/detach topics.
 4. Starts the vision nodes `cube_detector` and `gripper_detector`.
@@ -167,7 +167,7 @@ Press `Ctrl+C` in terminal 1. If a Gazebo process is left over, run `pkill -f "i
 
 | Symptom | Fix |
 |---|---|
-| Launch hangs at start, or no warehouse | The depot model is being downloaded from Fuel (first launch) or there is no internet; `world:=empty` runs without it |
+| No warehouse | `kuka_gazebo/models/depot` is missing, or the workspace was not built and sourced again after adding it |
 | Gazebo window does not open | Run `xhost +local:` on the host, then check `echo $DISPLAY` inside the container |
 | Spawner times out / controllers not active | Increase `unpause_delay` (e.g. `unpause_delay:=15.0`) on a slow machine |
 | Arm drops at start | Gazebo was unpaused by hand before the controllers loaded; restart and let `auto_start` unpause it |

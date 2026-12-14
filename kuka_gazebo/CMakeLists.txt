@@ -26,6 +26,9 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
+# model://depot and model://red_cube are found without any download
+ament_environment_hooks(env/models.dsv)
+
 install(DIRECTORY
   launch
   models

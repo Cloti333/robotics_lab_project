@@ -181,7 +181,7 @@ Extra dependencies (already in the course Docker image): `ros-humble-ign-ros2-co
 
 `kuka_gazebo/world/depot_world.sdf` puts the KUKA cell (table, arm, overhead camera) in the empty half of the OpenRobotics **Depot** warehouse, taken from the `husky_depot` world. The floor is at z = -0.8, so the tabletop stays at z = 0 and none of the arm's coordinates changed. The depot is shifted by +9 m in x: depot-frame (x, y) = world (x - 9, y). Its simplified collision boxes (walls, box stacks, pillars, shelf posts) come with it. The Husky of the original world is not included.
 
-The depot model is downloaded from Gazebo Fuel on the first launch, so the container needs internet. The run script starts the container with `--rm`, so the cache (`~/.ignition/fuel`) is lost when it stops. To keep it, create the folder first and point Gazebo to it before launching: `mkdir -p ~/ros2_ws/src/.fuel_cache && export IGN_FUEL_CACHE_PATH=~/ros2_ws/src/.fuel_cache` (it is on the mounted volume and in `.gitignore`). If the folder does not exist, Gazebo ignores the variable and uses `~/.ignition/fuel`.
+The depot model (Open Robotics, CC BY 4.0) is in `kuka_gazebo/models/depot`, so Gazebo needs no internet. It is 101 MB.
 
 ## Obstacle course (test)
 
