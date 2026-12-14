@@ -118,27 +118,3 @@ rviz2 -d ~/ros2_ws/src/drone_navigation/config/drone_nav.rviz --ros-args -p use_
 ```
 
 The configuration uses the fixed frame `map` and shows: Map on `/map` (SLAM) and `/drone_map/layer_0..4`, PointCloud2 on `/drone_map/voxels` and `/quadcopter/lidar/points`, LaserScan on `/quadcopter/nav_scan`, Path on `/plan`, Map on `/explore/seen` (what the camera has covered).
-
-## Window test
-
-A separate test (own world, own map folder, nothing of the delivery mission): the depot is empty except for a wall with one window, and the drone has to reach a point on the other side. It starts hovering at any height and is told neither its height nor its position, nor that there is a wall.
-
-```bash
-ros2 launch delivery_mission window_test.launch.py start_z:=3.5
-ros2 launch delivery_mission window_test.launch.py start_z:=0.5 window_y:=-3.0 window_z:=3.5
-rviz2 -d $(ros2 pkg prefix drone_navigation)/share/drone_navigation/config/window_test.rviz --ros-args -p use_sim_time:=true
-```
-
-1. `lidar_odom` measures the height above the floor with the lidar. Horizontal odometry starts at zero and drifts on purpose (2 cm and 0.002 rad per metre); slam_toolbox corrects it.
-2. `window_mission` flies one vertical sweep, 0.6 to 4.6 m, so that `layer_mapper` maps 11 heights.
-3. Nav2 plans at every height, and the drone flies the shortest 3D path (code of `drone_mission`). If there is none, it sweeps again from another place (not needed in the flights so far).
-4. `window_referee` compares everything with the true pose from Gazebo. The drone does not see its output.
-
-| Start height, window centre | Height flown | Time | Closest to the frame | Distance from the goal |
-|---|---|---|---|---|
-| 0.5 m, 2.1 m | 2.2 m | 49 s | 17 cm | 17 cm |
-| 1.5 m, 2.1 m | 2.2 m | 52 s | 17 cm | 10 cm |
-| 3.5 m, 2.1 m | 2.2 m | 51 s | 20 cm | 17 cm |
-| 0.5 m, 3.5 m | 3.8 m, then 3.4 m | 61 s | 29 cm | 14 cm |
-
-Limits: the attitude and the horizontal motion still come from the simulated odometry; the window must be between about 0.6 and 4.6 m high and larger than the drone (0.8 m) plus its safety margin.

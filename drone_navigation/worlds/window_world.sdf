@@ -1,9 +1,8 @@
 <?xml version="1.0"?>
 <!--
-  Window test: the depot building with nothing inside, and one wall with a window.
+  The depot building with nothing inside. kuka_gazebo/scripts/make_obstacle_world.py takes
+  its shell from here for the course with the two walls.
   World frame: x along the hall (-15 .. 15), y across (-7.6 .. 7.3), floor at z = 0.
-  The wall stands at x = 0. window_test.launch.py replaces the WINDOW_WALL line with its
-  boxes, computed from window_y, window_z, window_width and window_height.
   Outer walls, floor and roof are the meshes of the OpenRobotics/Depot Fuel model (the
   racks, boxes, pillars, stairs and fans of that model are left out).
 -->

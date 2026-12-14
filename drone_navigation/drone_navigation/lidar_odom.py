@@ -1,4 +1,4 @@
-"""Odometry without a known height (window test): odom_tf with z measured by the lidar.
+"""Odometry without a known height (inertial_odom uses its floor_height): odom_tf with z measured by the lidar.
 
 The simulated odometry gives the motion and the attitude (as visual odometry and an IMU
 would). Its height is NOT used: the height above the floor is measured with the lidar, as

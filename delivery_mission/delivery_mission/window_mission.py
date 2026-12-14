@@ -1,4 +1,4 @@
-"""Window test: reach a point on the other side of a wall that has only a window.
+"""Reach a point on the other side of a wall that has only a window. Base of course_mission.
 
 The drone knows neither its position in the building, nor its height, nor that there is a
 wall. It is given a goal in x, y relative to its start. It reuses the flight code of
