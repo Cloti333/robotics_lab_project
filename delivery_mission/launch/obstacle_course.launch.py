@@ -172,6 +172,9 @@ def setup(context, *args, **kwargs):
                                               'max_vel_x', 'max_vel_y', 'max_speed_xy')},
                                           'min_vel_x': '-' + lc('drone_speed'),
                                           'min_vel_y': '-' + lc('drone_speed'),
+                                          # With 2 s the faster moves end beyond the map around
+                                          # the drone (+-3 m), and the controller drops them
+                                          'sim_time': lc('look_ahead'),
                                           **{k: '1.5' for k in ('acc_lim_x', 'acc_lim_y')},
                                           **{k: '-1.5' for k in ('decel_lim_x', 'decel_lim_y')},
                                           'default_nav_to_pose_bt_xml': os.path.join(
@@ -184,7 +187,10 @@ def setup(context, *args, **kwargs):
                  parameters=[sim, band, {
                      'nav_mode': mode, 'goal': goal, 'map_dir': map_dir, 'table_z': -FLOOR,
                      'layer_heights': ' '.join(str(h) for h in heights), 'max_sweeps': 12,
-                     'robot_radius': float(RADIUS), 'max_speed_z': 0.8,
+                     'robot_radius': float(RADIUS), 'max_speed_z': num('climb_speed'),
+                     'max_speed_xy': 1.0, 'near_speed': num('near_speed'),
+                     'sweep_speed': num('sweep_speed'), 'sweep_wait': 2.3,
+                     'search_height': 0.9,  # sees 1.2 m of the table, not 0.8
                      'nav_settle': 1.2, 'align_time': 1.0, 'load_wait': 0.5, 'load_retry_wait': 2.0,
                      'pause_lidar': lc('pause_lidar').lower() == 'true', 'camera_on_demand': True,
                      'pad_world': [*PAD, 0.0], 'start_yaw': start[2]}]),
@@ -209,7 +215,11 @@ def generate_launch_description():
             description='explore: no map, scan and plan on the way; map: saved map + AMCL'),
         arg('gui', default_value='true', description='Gazebo window (false: much faster)'),
         arg('rviz', default_value='false', description='Open RViz too'),
-        arg('drone_speed', default_value='1.4', description='Nav2 speed limit [m/s]'),
+        arg('drone_speed', default_value='2.0', description='Nav2 speed limit [m/s], up to 2'),
+        arg('look_ahead', default_value='1.2', description='Of the Nav2 controller [s]'),
+        arg('near_speed', default_value='1.2', description='Within 0.8 m of an obstacle [m/s]'),
+        arg('climb_speed', default_value='1.2', description='Up and down [m/s]'),
+        arg('sweep_speed', default_value='0.6', description='Up and down while mapping [m/s]'),
         arg('arm_speed', default_value='0.8', description='Speed of the long arm moves [m/s]'),
         arg('pause_lidar', default_value='true',
             description='Lidar off from the cross in view to the next take-off'),

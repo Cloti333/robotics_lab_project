@@ -34,6 +34,7 @@ class WindowMission(DroneMission):
         p = self.declare_parameter
         p("goal", [12.0, 0.0])  # x, y in the map frame (= start pose)
         p("sweep_speed", 0.35)  # m/s
+        p("sweep_wait", 3.0)  # s after a sweep: the last layer maps are on their way
         p("sweep_yaw", 0.15)  # rad, slow swing that fills the gaps between the lidar columns
         p("max_sweeps", 4)
         self.K = np.eye(3)  # no camera in this test
@@ -104,7 +105,7 @@ class WindowMission(DroneMission):
             self.sweep_ends.pop(0)
             if not self.sweep_ends:
                 self.yaw_ref = self.yaw_sweep
-                self.settled_at = self.now() + 3.0  # the last layer maps are on their way
+                self.settled_at = self.now() + float(self.param("sweep_wait"))
                 self.set_state("SWEEP_END", publish=False)
 
     def finish_plan(self):

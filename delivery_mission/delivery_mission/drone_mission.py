@@ -136,6 +136,9 @@ class DroneMission(Node):
         p("max_speed_xy", 0.6)  # approach, search and alignment
         p("transit_speed", 1.5)  # m/s along the route waypoints
         p("max_speed_z", 0.5)
+        p("near_speed", 0.0)  # m/s next to an obstacle while Nav2 flies; 0: no limit
+        p("near_distance", 0.8)  # m from the obstacle, where near_speed has to be reached
+        p("brake", 1.0)  # m/s^2
         p("waypoint_tolerance", 0.10)
         p("align_tolerance", 0.02)
         p("align_time", 1.5)
@@ -191,6 +194,7 @@ class DroneMission(Node):
         self.heights = [float(z) for z in str(self.param("layer_heights")).replace(",", " ").split()]
         self.explore_layer = int(self.param("explore_layer")) % len(self.heights)
         self.comparison = None  # running comparison of the heights (state PLAN)
+        self.clearance = None  # (layer grid, distance of each cell from its obstacles)
         self.plan_costmap = None  # lethal cells of the height planner's costmap
         self.on_ground = False
         self.layers = [None] * len(self.heights)  # occupied bool grids from layer_mapper
@@ -477,8 +481,9 @@ class DroneMission(Node):
         holds the height at layer_z and the heading."""
         cmd = Twist()
         if self.nav_cmd_stamp is not None and self.now() - self.nav_cmd_stamp < 0.5:
-            cmd.linear.x = self.nav_cmd.linear.x
-            cmd.linear.y = self.nav_cmd.linear.y
+            scale = self.near_obstacle_scale(math.hypot(self.nav_cmd.linear.x, self.nav_cmd.linear.y))
+            cmd.linear.x = self.nav_cmd.linear.x * scale
+            cmd.linear.y = self.nav_cmd.linear.y * scale
         if abs(cmd.linear.x) + abs(cmd.linear.y) > 1e-3:
             self.hold_xy = None
         else:
@@ -495,6 +500,22 @@ class DroneMission(Node):
         yaw_err = self.yaw_ref - yaw_of(self.odom.pose.pose.orientation)
         cmd.angular.z = float(self.param("kp_yaw")) * math.atan2(math.sin(yaw_err), math.cos(yaw_err))
         self.cmd_pub.publish(cmd)
+
+    def near_obstacle_scale(self, speed):
+        """Nav2 flies fast; near an obstacle of this height the speed is limited to near_speed,
+        and before it to what still allows braking to near_speed in time."""
+        near = float(self.param("near_speed"))
+        if near <= 0.0 or speed <= near or not self.maps_ready():
+            return 1.0
+        grid, spec = self.layers[self.leg_layer], self.layer_spec
+        if self.clearance is None or self.clearance[0] is not grid:
+            free = (~np.asarray(grid, dtype=bool)).astype(np.uint8)
+            self.clearance = (grid, cv2.distanceTransform(free, cv2.DIST_L2, 5) * spec.resolution)
+        c, r = spec.to_cell(self.position()[None, :2])[0]
+        if not (0 <= c < spec.width and 0 <= r < spec.height):
+            return near / speed
+        room = max(0.0, self.clearance[1][r, c] - float(self.param("near_distance")))
+        return min(1.0, math.sqrt(near ** 2 + 2.0 * float(self.param("brake")) * room) / speed)
 
     def hold_yaw_here(self):
         self.yaw_ref = yaw_of(self.odom.pose.pose.orientation)

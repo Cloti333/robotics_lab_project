@@ -249,7 +249,7 @@ class CourseMission(WindowMission):
             self.set_state("FAILED")
         elif self.state == "FAILED":
             self.fly_to(self.position() if self.target is None else self.target)
-        elif self.state == "SEARCH" and t - self.looking_since > 3.0 \
+        elif self.state == "SEARCH" and t - self.looking_since > 2.0 \
                 and (self.pad_stamp is None or t - self.pad_stamp > 1.0):
             if not self.look_points:
                 self.get_logger().error("The camera does not see the cross")
