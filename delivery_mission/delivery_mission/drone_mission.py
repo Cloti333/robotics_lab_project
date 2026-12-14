@@ -510,17 +510,25 @@ class DroneMission(Node):
         """Nav2 flies fast; near an obstacle of this height the speed is limited to near_speed,
         and before it to what still allows braking to near_speed in time."""
         near = float(self.param("near_speed"))
-        if near <= 0.0 or speed <= near or not self.maps_ready():
+        if near <= 0.0 or not self.maps_ready():
             return 1.0
+        # Where the height changes the drone stops: arrive there at 0.4 m/s, 0.3 m before it
+        stop = 1.0
+        if self.piece + 1 < len(self.pieces) and self.pieces[self.piece + 1][0] != self.leg_layer:
+            left = np.linalg.norm(self.pieces[self.piece][1] - self.position()[:2]) - 0.3
+            stop = min(1.0, math.sqrt(0.4 ** 2 + 2.0 * float(self.param("brake")) * max(0.0, left))
+                       / max(speed, 1e-3))
+        if speed <= near:
+            return stop
         grid, spec = self.layers[self.leg_layer], self.layer_spec
         if self.clearance is None or self.clearance[0] is not grid:
             free = (~np.asarray(grid, dtype=bool)).astype(np.uint8)
             self.clearance = (grid, cv2.distanceTransform(free, cv2.DIST_L2, 5) * spec.resolution)
         c, r = spec.to_cell(self.position()[None, :2])[0]
         if not (0 <= c < spec.width and 0 <= r < spec.height):
-            return near / speed
+            return min(stop, near / speed)
         room = max(0.0, self.clearance[1][r, c] - float(self.param("near_distance")))
-        return min(1.0, math.sqrt(near ** 2 + 2.0 * float(self.param("brake")) * room) / speed)
+        return min(stop, math.sqrt(near ** 2 + 2.0 * float(self.param("brake")) * room) / speed)
 
     def hold_yaw_here(self):
         self.yaw_ref = yaw_of(self.odom.pose.pose.orientation)
