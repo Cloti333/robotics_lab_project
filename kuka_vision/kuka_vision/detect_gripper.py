@@ -25,11 +25,11 @@ import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
-from message_filters import ApproximateTimeSynchronizer, Subscriber
+from message_filters import ApproximateTimeSynchronizer, SimpleFilter
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 
+from kuka_vision.camera_gate import IMAGE_QOS, CameraGate
 from kuka_vision.camera_model import (
     camera_from_parameters,
     declare_camera_parameters,
@@ -106,24 +106,27 @@ class GripperDetector(Node):
 
         self.bridge = CvBridge()
         self.publisher = self.create_publisher(PointStamped, self.position_topic, 10)
-        image_sub = Subscriber(
-            self, Image, p("image_topic"), qos_profile=qos_profile_sensor_data
-        )
-        depth_sub = Subscriber(
-            self, Image, p("depth_topic"), qos_profile=qos_profile_sensor_data
-        )
-        self.synchronizer = ApproximateTimeSynchronizer(
-            [image_sub, depth_sub], queue_size=5, slop=0.08
-        )
+        self.inputs = [SimpleFilter(), SimpleFilter()]  # RGB, depth
+        self.synchronizer = ApproximateTimeSynchronizer(self.inputs, queue_size=10, slop=0.08)
         self.synchronizer.registerCallback(self.image_callback)
         self.position_history = deque(maxlen=max(1, int(p("filter_window"))))
         self.last_pair_time = time.monotonic()
         self.last_detection_time = self.last_pair_time
+        self.gate = CameraGate(self, self.subscribe, self.on_camera)
         self.create_timer(5.0, self.report_status)
 
         self.get_logger().info(
             f"Tracking the gripper from RGB-D; publishing positions on {self.position_topic}"
         )
+
+    def subscribe(self):
+        return [self.create_subscription(
+                    Image, self.get_parameter(name).value, source.signalMessage, IMAGE_QOS)
+                for name, source in zip(("image_topic", "depth_topic"), self.inputs)]
+
+    def on_camera(self, _enabled):
+        self.position_history.clear()
+        self.last_pair_time = self.last_detection_time = time.monotonic()
 
     def on_exclude_odom(self, message):
         position = message.pose.pose.position
@@ -233,6 +236,8 @@ class GripperDetector(Node):
         self.last_detection_time = time.monotonic()
 
     def report_status(self):
+        if self.gate.subscriptions is None:
+            return  # camera off
         now = time.monotonic()
         if now - self.last_pair_time > 5.0:
             self.get_logger().warning(

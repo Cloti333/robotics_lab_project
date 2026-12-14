@@ -319,10 +319,11 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [1.0, 1.0, 0.5]
-    min_velocity: [-1.0, -1.0, -0.5]
-    max_accel: [1.0, 1.0, 1.0]
-    max_decel: [-1.0, -1.0, -1.0]
+    # Above the limits of DWB (FollowPath), which decides the speed: a launch file can raise those
+    max_velocity: [2.0, 2.0, 0.5]
+    min_velocity: [-2.0, -2.0, -0.5]
+    max_accel: [2.0, 2.0, 1.0]
+    max_decel: [-2.0, -2.0, -1.0]
     odom_topic: "/quadcopter/odom"
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]

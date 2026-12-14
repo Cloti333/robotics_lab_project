@@ -74,6 +74,20 @@ def column_free(occupied_layers, heights, band_half, spec, xy, z_a, z_b, radius_
     return True
 
 
+def connected(occupied, spec, xy_a, xy_b, radius_m, near=0.3):
+    """False only if surely no path at this height joins the two points (each within `near`
+    of a free cell): spares asking Nav2. A radius 5 cm smaller keeps the doubtful cases."""
+    free = ~inflate(occupied, radius_m - 0.05, spec.resolution)
+    _, labels = cv2.connectedComponents(free.astype(np.uint8), connectivity=8)
+    k = int(math.ceil(near / spec.resolution))
+    around = []
+    for xy in (xy_a, xy_b):
+        c, r = spec.to_cell(np.asarray(xy, dtype=float)[None, :])[0]
+        window = labels[max(r - k, 0):r + k + 1, max(c - k, 0):c + k + 1]
+        around.append(set(np.unique(window[window > 0]).tolist()))
+    return bool(around[0] & around[1])
+
+
 def fill_layers(occupied_layers, free_layers=None):
     """Layers (lowest first) where each cell is also blocked by the obstacles of the
     layers above, unless free_layers says the cell was observed free in that layer."""

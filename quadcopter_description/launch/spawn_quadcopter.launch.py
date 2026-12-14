@@ -57,6 +57,8 @@ def launch_setup(context, *args, **kwargs):
         ' payload_link:=', LaunchConfiguration('payload_link'),
         ' use_camera:=', 'true' if use_camera else 'false',
         ' use_lidar:=', 'true' if use_lidar else 'false',
+        ' lidar_rate:=', LaunchConfiguration('lidar_rate'),
+        ' camera_rate:=', LaunchConfiguration('camera_rate'),
     ]), value_type=str)
 
     actions = []
@@ -139,13 +141,16 @@ def launch_setup(context, *args, **kwargs):
         f'/{ns}/payload/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
         f'/{ns}/payload/attach_state@std_msgs/msg/String[ignition.msgs.StringMsg',
     ]
+    # The sensors have their own bridge: their large messages must not delay the commands.
+    # (Not a lazy one: a sensor without listeners catches up later, see sensor_throttle.cpp.)
+    sensor_args = []
     if use_camera:
-        bridge_args += [
+        sensor_args += [
             f'/{ns}/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image',
             f'/{ns}/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo',
         ]
     if use_lidar:
-        bridge_args += [
+        sensor_args += [
             f'/{ns}/lidar/points@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked',
         ]
     actions.append(Node(
@@ -156,6 +161,14 @@ def launch_setup(context, *args, **kwargs):
             '--ros-args', '-r', f'/model/{name}/odometry:=/{ns}/odom'],
         parameters=[{'use_sim_time': use_sim_time}],
         output='screen'))
+    if sensor_args:
+        actions.append(Node(
+            package='ros_gz_bridge',
+            executable='parameter_bridge',
+            name='quadcopter_sensor_bridge',
+            arguments=sensor_args,
+            parameters=[{'use_sim_time': use_sim_time}],
+            output='screen'))
 
     return actions
 
@@ -182,6 +195,8 @@ def generate_launch_description():
         DeclareLaunchArgument('use_camera', default_value='true'),
         DeclareLaunchArgument('use_lidar', default_value='true',
                               description='3D lidar, point cloud on /<ns>/lidar/points'),
+        DeclareLaunchArgument('lidar_rate', default_value='10', description='Hz'),
+        DeclareLaunchArgument('camera_rate', default_value='10', description='Hz'),
         DeclareLaunchArgument('release_payload_at_start', default_value='true',
                               description='Detach the payload welded at startup by Fortress'),
         OpaqueFunction(function=launch_setup),

@@ -1,7 +1,10 @@
 import math
 
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 IMAGE_TOPIC = "/overhead_camera/image"
@@ -9,6 +12,9 @@ DEPTH_TOPIC = "/overhead_camera/depth_image"
 
 
 def generate_launch_description():
+    # Empty: camera always on. A topic (std_msgs/Bool): on only while it says true
+    enable_topic = ParameterValue(LaunchConfiguration("camera_enable_topic"), value_type=str)
+
     bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -28,6 +34,7 @@ def generate_launch_description():
             {
                 "image_topic": IMAGE_TOPIC,
                 "depth_topic": DEPTH_TOPIC,
+                "enable_topic": enable_topic,
                 "position_topic": "/cube/position",
                 "world_frame": "world",
                 "camera_x": 3.5,
@@ -54,6 +61,7 @@ def generate_launch_description():
             {
                 "image_topic": IMAGE_TOPIC,
                 "depth_topic": DEPTH_TOPIC,
+                "enable_topic": enable_topic,
                 "position_topic": "/gripper/position",
                 "world_frame": "world",
                 "camera_x": 3.5,
@@ -73,4 +81,6 @@ def generate_launch_description():
         ],
     )
 
-    return LaunchDescription([bridge, detector, gripper_detector])
+    return LaunchDescription([
+        DeclareLaunchArgument("camera_enable_topic", default_value=""),
+        bridge, detector, gripper_detector])

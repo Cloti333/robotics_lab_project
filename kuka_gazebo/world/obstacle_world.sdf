@@ -7,7 +7,10 @@
     </physics>
     <plugin name='gz::sim::systems::Physics' filename='ignition-gazebo-physics-system'/>
     <plugin name='gz::sim::systems::UserCommands' filename='ignition-gazebo-user-commands-system'/>
-    <plugin name='gz::sim::systems::SceneBroadcaster' filename='ignition-gazebo-scene-broadcaster-system'/>
+    <plugin name='gz::sim::systems::SceneBroadcaster' filename='ignition-gazebo-scene-broadcaster-system'>
+      <dynamic_pose_hertz>15</dynamic_pose_hertz>
+      <state_hertz>15</state_hertz>
+    </plugin>
     <plugin name='gz::sim::systems::Contact' filename='ignition-gazebo-contact-system'/>
     <plugin name='ignition::gazebo::systems::Sensors' filename='ignition-gazebo-sensors-system'>
       <render_engine>ogre2</render_engine>

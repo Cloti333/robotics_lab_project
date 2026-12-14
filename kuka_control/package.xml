@@ -26,6 +26,8 @@
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>rosgraph_msgs</depend>
+  <depend>ignition-transport11</depend>
   <depend>kuka_interfaces</depend>
 
   <exec_depend>controller_manager</exec_depend>

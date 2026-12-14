@@ -143,7 +143,7 @@
     </gazebo>
   </xacro:macro>
 
-  <xacro:macro name="quadcopter" params="namespace payload_model payload_link use_camera use_lidar:=true">
+  <xacro:macro name="quadcopter" params="namespace payload_model payload_link use_camera use_lidar:=true lidar_rate:=10 camera_rate:=10">
     <xacro:property name="ns" value="${namespace}"/>
 
     <link name="base_link">
@@ -248,7 +248,7 @@
       <gazebo reference="camera_link">
         <sensor name="down_camera" type="camera">
           <always_on>true</always_on>
-          <update_rate>10</update_rate>
+          <update_rate>${camera_rate}</update_rate>
           <visualize>false</visualize>
           <topic>/${ns}/camera/image</topic>
           <camera>
@@ -327,7 +327,7 @@
       <!--
         3D lidar on a short mast behind the payload tray (clear of the tray and of the
         propeller disks), 80 mm above base_link. 16 rings from -45 deg to +15 deg (the drone usually flies
-        above the obstacles it maps), 360 x 1 deg, 0.4-20 m, 10 Hz. Gazebo publishes
+        above the obstacles it maps), 360 x 1 deg, 0.4-20 m, lidar_rate Hz. Gazebo publishes
         the point cloud on /<ns>/lidar/points, frame <ns>/lidar_link. The minimum
         range is larger than the distance to the propeller tips, so the drone does
         not see itself.
@@ -356,7 +356,7 @@
       <gazebo reference="lidar_link">
         <sensor name="lidar" type="gpu_lidar">
           <always_on>true</always_on>
-          <update_rate>10</update_rate>
+          <update_rate>${lidar_rate}</update_rate>
           <visualize>false</visualize>
           <topic>/${ns}/lidar</topic>
           <ignition_frame_id>${ns}/lidar_link</ignition_frame_id>

@@ -33,7 +33,8 @@ States (published lower-case on /<ns>/mission_state, latched):
   LAND       descend at landing_speed on the camera estimate
   LANDED     (white cross) disarmed, within land_tolerance of the cross: publishes
              /<ns>/landing_pad and /<ns>/tray_pose for the arm, then (nav modes) waits
-             for /delivery/state = "loaded"
+             for /delivery/state = "loaded". After "failed" it waits load_retry_wait more,
+             then flies home without the cube
   DEPART     (nav modes) take off again, back out to the approach point, then
              CLIMB / NAV towards the green cross
   HOME       landed on the green cross: maps and mission memory saved
@@ -120,6 +121,11 @@ class DroneMission(Node):
         p("approach_max", 1.8)
         p("nav_retries", 2)
         p("load_wait", 3.0)  # s after "loaded" before leaving
+        p("load_retry_wait", 10.0)  # s after "failed" for a late "loaded", then home empty
+        p("nav_settle", 1.5)  # s of hovering after a height change, the costmaps refill
+        # Sensors only while they are needed (sensor_throttle then slows them down)
+        p("pause_lidar", False)  # off from ALIGN to the next take-off, and at HOME
+        p("camera_on_demand", False)  # on only while looking for a cross
         p("map_dir", os.path.expanduser("~/ros2_ws/src/drone_maps"))
         # Position loop.
         p("kp_xy", 0.9)
@@ -153,10 +159,12 @@ class DroneMission(Node):
         self.tray_pub = self.create_publisher(PoseStamped, f"{self.ns}/tray_pose", latched)
         self.debug_pub = self.create_publisher(Image, f"{self.ns}/camera/cross_debug", 1)
         self.create_subscription(Odometry, f"{self.ns}/odom", self.on_odom, 10)
-        self.create_subscription(CameraInfo, f"{self.ns}/camera/camera_info", self.on_info,
-                                 qos_profile_sensor_data)
-        self.create_subscription(Image, f"{self.ns}/camera/image", self.on_image,
-                                 qos_profile_sensor_data)
+        self.info_sub = self.create_subscription(
+            CameraInfo, f"{self.ns}/camera/camera_info", self.on_info, qos_profile_sensor_data)
+        self.lidar_pub = self.create_publisher(Bool, f"{self.ns}/lidar/enable", latched)
+        self.lidar_on = True
+        self.camera_pub = self.create_publisher(Bool, f"{self.ns}/camera/enable", latched)
+        self.image_sub = None  # see set_sensors
 
         self.bridge = CvBridge()
         self.K = None
@@ -204,7 +212,8 @@ class DroneMission(Node):
         self.home_xy = None
         self.white_xy = None  # white cross measured by the camera in this mission
         self.delivery_state = None
-        self.loaded_at = None
+        self.loaded_at = self.load_failed_at = None
+        self.settle = float(self.param("nav_settle"))
         self.explore_status = None
 
         if self.mode != "route":
@@ -215,7 +224,7 @@ class DroneMission(Node):
             from std_srvs.srv import Trigger
             from drone_navigation.common import GridSpec, path_length
             from drone_navigation.layer_planner import (
-                approach_point, column_free, fill_layers, plan_route)
+                approach_point, column_free, connected, fill_layers, plan_route)
             self.NavigateToPose = NavigateToPose
             self.ComputePathToPose = ComputePathToPose
             self.path_length = path_length
@@ -224,6 +233,7 @@ class DroneMission(Node):
             self.GridSpec = GridSpec
             self.approach_point = approach_point
             self.column_free = column_free
+            self.connected = connected
             self.fill_layers = fill_layers
             self.plan_route = plan_route
             self.route_pub = self.create_publisher(Path, f"{self.ns}/route", latched)
@@ -278,8 +288,29 @@ class DroneMission(Node):
         self.state_start = self.now()
         self.z_integral = 0.0
         self.get_logger().info(f"Mission state: {state}")
+        self.set_sensors(state)
         if publish:
             self.state_pub.publish(String(data=state.lower()))
+
+    def set_sensors(self, state):
+        """The camera leads the landing, and nothing moves while the arm loads: the lidar is
+        paused from ALIGN on, and back before the take-off. The camera looks only for crosses."""
+        if self.param("pause_lidar"):
+            on = state not in ("ALIGN", "LAND", "LANDED", "HOME")
+            if on != self.lidar_on:
+                self.lidar_on = on
+                self.get_logger().info("Lidar " + ("on" if on else "paused"))
+                self.lidar_pub.publish(Bool(data=on))
+        camera = not self.param("camera_on_demand") or state in (
+            "WAIT", "EXPLORE", "DESCEND", "APPROACH", "SEARCH", "ALIGN", "LAND")
+        if camera != (self.image_sub is not None):
+            self.camera_pub.publish(Bool(data=camera))
+        if camera and self.image_sub is None:
+            self.image_sub = self.create_subscription(
+                Image, f"{self.ns}/camera/image", self.on_image, qos_profile_sensor_data)
+        elif not camera and self.image_sub is not None:
+            self.destroy_subscription(self.image_sub)
+            self.image_sub = None
 
     def position(self):
         p = self.odom.pose.pose.position
@@ -327,6 +358,9 @@ class DroneMission(Node):
         if self.K is None and msg.k[0] > 0.0:
             self.K = np.array(msg.k, dtype=float).reshape(3, 3)
             self.get_logger().info(f"Camera intrinsics: fx={self.K[0, 0]:.1f} cx={self.K[0, 2]:.1f}")
+            if self.info_sub is not None:  # it would keep the camera on
+                self.destroy_subscription(self.info_sub)
+                self.info_sub = None
 
     def on_nav_cmd(self, msg):
         self.nav_cmd = msg
@@ -509,6 +543,9 @@ class DroneMission(Node):
 
     # ------------------------------------------------- comparison of the heights
     def on_plan_costmap(self, msg):
+        if self.layer_spec is not None and (msg.info.width, msg.info.height) != (
+                self.layer_spec.width, self.layer_spec.height):
+            return  # the default costmap: it has no map yet
         data = np.array(msg.data, dtype=np.int8).reshape(msg.info.height, msg.info.width)
         self.plan_costmap = data == 100  # lethal cells (99 = inscribed radius)
 
@@ -542,10 +579,15 @@ class DroneMission(Node):
             elif not self.column_free(*args, self.approach_xy, self.approach_z(),
                                       self.heights[i], radius):
                 self.height_result("blocked above/below the goal")
+            elif not self.connected(c["filled"][i], self.layer_spec, c["start"][:2],
+                                    self.approach_xy, radius):
+                self.height_result("no way through")  # surely none: no need to ask Nav2
             else:
                 self.plan_costmap = None
                 self.publish_plan_map(c["filled"][i])
                 c["phase"], c["since"] = "map", t
+                return False
+            return self.compare_step()  # already answered: the next height at once
         elif c["phase"] == "map":
             if self.plan_costmap is not None and self.planner.server_is_ready() \
                     and np.array_equal(self.plan_costmap, c["filled"][c["index"]]):
@@ -674,6 +716,7 @@ class DroneMission(Node):
             self.set_active_layer(layer)
             self.set_state("CLIMB")
         else:
+            self.settle = 0.0  # same height, same costmap: fly on
             self.set_state("NAV_START", publish=False)
 
     def send_nav_goal(self, xy):
@@ -807,6 +850,7 @@ class DroneMission(Node):
                     self.set_state("EXPLORE")
                 else:
                     self.clear_costmaps()
+                    self.settle = float(self.param("nav_settle"))
                     self.set_state("NAV_START", publish=False)
 
         elif self.state == "TRANSIT":
@@ -841,13 +885,14 @@ class DroneMission(Node):
             err = self.fly_to(self.target)
             if abs(err[2]) < tol:
                 self.clear_costmaps()
+                self.settle = float(self.param("nav_settle"))
                 self.set_state("NAV_START", publish=False)
 
         elif self.state == "NAV_START":
             # hover while the costmaps refill, then hand over to Nav2
             self.fly_to(np.array([*self.position()[:2], self.heights[self.leg_layer]])
                         if self.target is None else self.target)
-            if elapsed > 1.5 and self.send_nav_goal(self.pieces[self.piece][1]):
+            if elapsed >= self.settle and self.send_nav_goal(self.pieces[self.piece][1]):
                 self.nav_attempts += 1
                 self.set_state("NAV")
 
@@ -956,7 +1001,13 @@ class DroneMission(Node):
             if self.delivery_state == "loaded" and self.loaded_at is None:
                 self.loaded_at = t
                 self.get_logger().info("The arm reports the cube loaded")
-            if self.loaded_at is not None and t - self.loaded_at > float(self.param("load_wait")):
+            elif self.delivery_state == "failed" and self.load_failed_at is None:
+                self.load_failed_at = t
+                self.get_logger().warning("The arm could not load the cube: waiting {:.0f} s, then "
+                                          "home without it".format(float(self.param("load_retry_wait"))))
+            if (self.loaded_at is not None and t - self.loaded_at > float(self.param("load_wait"))) \
+                    or (self.loaded_at is None and self.load_failed_at is not None
+                        and t - self.load_failed_at > float(self.param("load_retry_wait"))):
                 self.hold_yaw_here()
                 self.target = np.array([*self.position()[:2], self.approach_z()])
                 self.set_state("DEPART")
@@ -997,7 +1048,8 @@ class DroneMission(Node):
             return
         if self.target_kind == "green":
             self.get_logger().info(
-                f"HOME: landed on the green cross ({miss * 1000:.0f} mm from its centre)")
+                f"HOME: landed on the green cross ({miss * 1000:.0f} mm from its centre)"
+                + (" WITHOUT the cube" if self.loaded_at is None else ""))
             self.set_state("HOME")
             self.save_maps()
             return

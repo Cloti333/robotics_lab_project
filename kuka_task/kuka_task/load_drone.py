@@ -4,15 +4,18 @@
      world pose of its payload tray from /quadcopter/tray_pose (both latched topics,
      published by delivery_mission/drone_mission after it centred on the white cross
      with its camera)
-  2. vision-guided pick of the cube (the PickCube sequence: home, vision, open,
-     pre-grasp, visual correction, descend, close, weld, lift, success check)
+     (meanwhile the arm is already at home with the gripper open)
+  2. switch the overhead camera on (camera_enable_topic, if set) and pick the cube by vision
+     (PickCube.pick: pre-grasp, visual correction, descend, close, weld, lift, check). If it
+     fails, back home and again, up to pick_attempts times
   3. carry the cube above the tray, descend until it is place_clearance above the
      tray floor, release the gripper weld, open the fingers (the cube drops onto
      the tray), and weld the cube to the drone with its own detachable joint
-  4. retreat upwards, go back home, and check with the camera that the cube lies on
+  4. go up and back home in one move, and check with the camera that the cube lies on
      the tray
 
-The result is published on /delivery/state ("loaded" or "failed", latched).
+The result is published on /delivery/state ("loaded" or "failed", latched) when the arm is
+back home, out of the way of the drone's take-off.
 """
 
 import threading
@@ -23,7 +26,7 @@ import rclpy
 from geometry_msgs.msg import PoseStamped
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_msgs.msg import Empty, String
+from std_msgs.msg import Bool, Empty, String
 
 from kuka_task.pick_cube import PickCube
 
@@ -64,6 +67,8 @@ class LoadDrone(PickCube):
         p("cube_size", 0.04)
         p("place_clearance", 0.008)  # cube bottom above the tray floor when released
         p("preplace_height", 0.20)
+        p("pick_attempts", 3)
+        p("camera_enable_topic", "")  # std_msgs/Bool: camera on only while the arm works
         p("drone_timeout", 600.0)  # s (wall clock) to wait for the landing
         p("place_tolerance", 0.03)  # m, cube (vision) to tray centre after the release
 
@@ -78,6 +83,9 @@ class LoadDrone(PickCube):
                                  self.on_tray_pose, latched)
         self.create_subscription(String, self.param("drone_attach_state_topic"),
                                  self.on_drone_attach_state, 10)
+        topic = self.param("camera_enable_topic")
+        self.camera_pub = self.create_publisher(Bool, topic, latched) if topic else None
+        self.camera(False)
         self.drone_attach_pub = self.create_publisher(Empty, self.param("drone_attach_topic"), 10)
         self.result_pub = self.create_publisher(String, self.param("delivery_state_topic"), latched)
 
@@ -101,29 +109,68 @@ class LoadDrone(PickCube):
         point.x, point.y, point.z = self.tray_world
         return self.to_base(point)
 
+    def camera(self, on):
+        if self.camera_pub is not None:
+            self.camera_pub.publish(Bool(data=on))
+
+    def give_up(self, reason):
+        """Out of the drone's way first: it takes off after "failed"."""
+        yaw = float(self.param("grasp_yaw")) - float(self.param("robot_yaw"))
+        with self.lock:
+            tcp = None if self.tcp is None else self.tcp.copy()
+        home = np.array(self.param("home_position"), dtype=float)
+        if tcp is not None and np.linalg.norm(tcp - home) > 0.02:
+            self.move(np.array([tcp[0], tcp[1], max(tcp[2], 0.3)]), yaw, label="up")
+            if not self.move(home, yaw, label="home"):
+                self.get_logger().error("The arm is not at home: the drone must not take off")
+                reason += ", arm stuck near the drone"
+                self.camera(False)
+                self.get_logger().info(f"DELIVERY LOADING RESULT: FAILURE ({reason})")
+                return False  # nothing published: the drone stays where it is
+        return self.finish(False, reason)
+
+    def pick_with_retries(self):
+        attempts = int(self.param("pick_attempts"))
+        for k in range(1, attempts + 1):
+            if self.pick():
+                return True
+            self.get_logger().warning(f"Pick attempt {k} of {attempts} failed")
+            if k < attempts:
+                self.detach_pub.publish(Empty())
+                if not self.prepare():
+                    return False
+        return False
+
     def finish(self, ok, reason):
+        self.camera(False)
         self.get_logger().info(f"DELIVERY LOADING RESULT: {'SUCCESS' if ok else 'FAILURE'} ({reason})")
         self.result_pub.publish(String(data="loaded" if ok else "failed"))
         return ok
 
     # ----------------------------------------------------------------- sequence
     def run(self):
+        if not self.prepare():
+            self.get_logger().warning("The arm is not ready yet: trying again after the landing")
         self.get_logger().info("Waiting for the drone to land on its pad")
-        start = time.monotonic()
+        start, camera_on = time.monotonic(), False
         while rclpy.ok() and not (self.drone_state == "landed" and self.tray_world is not None):
             if self.drone_state == "failed":
                 return self.finish(False, "the drone could not land on the pad")
             if time.monotonic() - start > float(self.param("drone_timeout")):
                 return self.finish(False, "timeout waiting for the drone")
-            time.sleep(0.2)
+            if self.drone_state == "land" and not camera_on:
+                camera_on = True  # already, so that it runs when the drone is down
+                self.camera(True)
+            time.sleep(0.05)
         if not rclpy.ok():
             return False
         self.get_logger().info(
             "Drone landed, tray at ({:.3f}, {:.3f}, {:.3f}) (world): starting the pick".format(
                 *self.tray_world))
 
-        if not super().run():
-            return self.finish(False, "pick failed")
+        self.camera(True)
+        if not self.pick_with_retries():
+            return self.give_up("pick failed")
 
         yaw = float(self.param("grasp_yaw")) - float(self.param("robot_yaw"))
         tray = self.tray_in_base()
@@ -132,30 +179,32 @@ class LoadDrone(PickCube):
         above = place + np.array([0.0, 0.0, float(self.param("preplace_height"))])
 
         if not self.move(above, yaw, label="above tray"):
-            return self.finish(False, "could not reach the pre-place pose")
+            return self.give_up("could not reach the pre-place pose")
         if not self.move(place, yaw, self.param("approach_duration"), label="lower onto tray"):
-            return self.finish(False, "could not lower the cube")
+            return self.give_up("could not lower the cube")
 
         if self.param("use_detachable_joint"):
             self.get_logger().info("Releasing the cube from the gripper")
             self.detach_pub.publish(Empty())
             time.sleep(0.2)
         self.gripper(self.param("gripper_open"), "release")
-        time.sleep(1.0)  # cube settles on the tray floor
+        settled = self.sim_now() + 0.3  # cube settles on the tray floor
+        while rclpy.ok() and self.sim_now() < settled:
+            time.sleep(0.02)
 
         self.get_logger().info("Welding the cube to the drone tray")
         self.drone_attach_state = None
         self.drone_attach_pub.publish(Empty())
         waited = time.monotonic()
         while self.drone_attach_state != "attached" and time.monotonic() - waited < 3.0:
-            time.sleep(0.1)
+            time.sleep(0.02)
 
-        if not self.move(above, yaw, self.param("approach_duration"), label="retreat"):
-            return self.finish(False, "could not retreat")
+        # Almost straight up (home is 9 cm behind the tray, across the fingers' plane)
         home = np.array(self.param("home_position"), dtype=float)
-        self.move(home, yaw, label="home")
+        if not self.move(home, yaw, label="home"):
+            return self.give_up("could not retreat")
 
-        cube = self.averaged("cube_samples", 0.5, 20.0)
+        cube = self.averaged("cube_samples", self.param("vision_window"), 20.0)
         if cube is None:
             return self.finish(self.drone_attach_state == "attached",
                                "cube not visible after placing; drone joint "

@@ -29,14 +29,14 @@ import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 from sensor_msgs.msg import PointCloud2, PointField
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from drone_navigation.common import GridSpec, cloud_xyz, lookup_near, transform_to_rt, write_pgm_map
+from drone_navigation.common import GridSpec, LidarGate, cloud_xyz, lookup_near, transform_to_rt, write_pgm_map
 from drone_navigation.layer_planner import fill_layers
 
 
@@ -82,6 +82,9 @@ class LayerMapper(Node):
         p("max_tf_lag", 0.3)  # s; use the latest TF if the exact stamp is not there
         p("map_dir", os.path.expanduser("~/ros2_ws/src/drone_maps"))
         p("load", False)
+        # False: fly on the loaded map as it is. The depot does not change, and adding the
+        # clouds of a later flight, localized a few cm off, only thickens the walls.
+        p("update", True)
         self.param = lambda n: self.get_parameter(n).value  # noqa: E731
 
         self.spec = GridSpec(self.param("origin_x"), self.param("origin_y"),
@@ -98,6 +101,7 @@ class LayerMapper(Node):
         self.voxels_dirty = True
         self.last_nav_sent = None
 
+        self.loaded = False
         if self.param("load"):
             self.load()
 
@@ -107,8 +111,8 @@ class LayerMapper(Node):
                            for i in range(len(self.heights))]
         self.nav_pub = self.create_publisher(OccupancyGrid, self.param("nav_map_topic"), latched_qos())
         self.voxel_pub = self.create_publisher(PointCloud2, "/drone_map/voxels", latched_qos())
-        self.create_subscription(PointCloud2, self.param("cloud_topic"), self.on_cloud,
-                                 qos_profile_sensor_data)
+        if self.param("update") or not self.loaded:
+            self.gate = LidarGate(self, self.on_cloud)
         self.create_subscription(Float64, self.param("active_layer_topic"), self.on_layer, 10)
         self.create_subscription(OccupancyGrid, self.param("slam_map_topic"), self.on_slam_map,
                                  latched_qos())
@@ -359,6 +363,7 @@ class LayerMapper(Node):
         keys = np.floor(data["voxels"] / size).astype(np.int64)
         packed = ((keys[:, 0] + 100000) * 200000 + (keys[:, 1] + 100000)) * 200000 + (keys[:, 2] + 100000)
         self.voxels = set(packed.tolist())
+        self.loaded = True
         self.get_logger().info(f"Loaded {len(self.heights)} layers and {len(self.voxels)} voxels from {path}")
 
 

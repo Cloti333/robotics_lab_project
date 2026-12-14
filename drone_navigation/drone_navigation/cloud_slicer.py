@@ -14,20 +14,27 @@ yaw-only <ns>/base_footprint frame:
                          /quadcopter/active_layer (std_msgs/Float64).
 
 Points closer than self_radius (propellers) are dropped.
+
+The mission pauses the lidar while the drone lands and is loaded (/quadcopter/lidar/enable,
+LidarGate). Without scans, AMCL and slam_toolbox stop publishing map -> odom, and every pose in
+the map frame would freeze. So while the lidar is paused this node keeps publishing the last
+one, until they take over again.
+/quadcopter/lidar/view is the cloud for RViz: subscribing to the original would keep the lidar on.
 """
 
 import math
 
 import numpy as np
 import rclpy
+from geometry_msgs.msg import TransformStamped
+from rclpy.duration import Duration
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan, PointCloud2
 from std_msgs.msg import Float64
-from tf2_ros import Buffer, TransformException, TransformListener
+from tf2_ros import Buffer, TransformBroadcaster, TransformException, TransformListener
 
-from drone_navigation.common import cloud_xyz, lookup_near, transform_to_rt, yaw_of_quat
+from drone_navigation.common import LidarGate, cloud_xyz, lookup_near, transform_to_rt, yaw_of_quat
 
 
 def slice_to_ranges(points, center_xy, yaw, z_min, z_max, beams, range_min, range_max,
@@ -82,8 +89,14 @@ class CloudSlicer(Node):
         self.scan_pub = self.create_publisher(LaserScan, self.param("scan_topic"), 10)
         self.nav_pub = self.create_publisher(LaserScan, self.param("nav_scan_topic"), 10)
         self.create_subscription(Float64, self.param("active_layer_topic"), self.on_layer, 10)
-        self.create_subscription(PointCloud2, self.param("cloud_topic"), self.on_cloud,
-                                 qos_profile_sensor_data)
+        p("map_frame", "map")
+        self.view_pub = self.create_publisher(PointCloud2, "/quadcopter/lidar/view", 1)
+        self.broadcaster = TransformBroadcaster(self)
+        self.held = None  # map -> odom while the lidar is paused
+        self.held_stamp = self.resumed = None
+        self.hold_timer = self.create_timer(0.1, self.hold_map_frame)
+        self.hold_timer.cancel()  # runs only while paused
+        self.gate = LidarGate(self, self.on_cloud, self.on_lidar)
         self.warned = False
         self.clouds_used = 0
         self.clouds_dropped = 0
@@ -95,12 +108,49 @@ class CloudSlicer(Node):
                                       f"{getattr(self, 'last_tf_error', '')})")
         self.clouds_used = self.clouds_dropped = 0
 
+    # ------------------------------------------------------- lidar paused
+    def on_lidar(self, enabled):
+        if enabled:
+            self.resumed = self.get_clock().now()
+            return
+        self.resumed = None
+        try:
+            self.held = self.tf_buffer.lookup_transform(
+                self.param("map_frame"), self.param("odom_frame"), Time())
+        except TransformException:
+            self.held = None  # no SLAM running: nothing to keep alive
+            return
+        self.held_stamp = None
+        self.hold_timer.reset()
+
+    def hold_map_frame(self):
+        now = self.get_clock().now()
+        if self.held is None:
+            self.hold_timer.cancel()
+            return
+        latest = Time.from_msg(self.tf_buffer.lookup_transform(
+            self.param("map_frame"), self.param("odom_frame"), Time()).header.stamp)
+        ours = self.held_stamp is None or latest <= self.held_stamp
+        if self.resumed is not None and (not ours or now - self.resumed > Duration(seconds=2.0)):
+            self.hold_timer.cancel()  # AMCL / slam_toolbox publishes again
+            return
+        if not ours or (self.held_stamp is None and latest > now):
+            return  # its last one is still valid (AMCL stamps them 1 s ahead)
+        out = TransformStamped()
+        out.header.frame_id, out.child_frame_id = self.param("map_frame"), self.param("odom_frame")
+        self.held_stamp = now + Duration(seconds=0.2)
+        out.header.stamp = self.held_stamp.to_msg()
+        out.transform = self.held.transform
+        self.broadcaster.sendTransform(out)
+
     def on_layer(self, msg):
         if abs(msg.data - self.layer_z) > 1e-3:
             self.get_logger().info(f"Navigation scan band now around z = {msg.data:.2f} m")
         self.layer_z = float(msg.data)
 
     def on_cloud(self, msg):
+        if self.view_pub.get_subscription_count() > 0:
+            self.view_pub.publish(msg)
         frame = self.param("cloud_frame") or msg.header.frame_id
         odom = self.param("odom_frame")
         stamp = Time.from_msg(msg.header.stamp)

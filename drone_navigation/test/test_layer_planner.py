@@ -118,3 +118,12 @@ def test_five_heights():
 
 def test_path_length():
     assert path_length([(0, 0), (3, 4), (3, 6)]) == 7.0 and path_length([(1, 1)]) == 0.0
+
+
+def test_connected():
+    from drone_navigation.layer_planner import connected
+    closed, gap = world((0, 0, 6))[0], world((0, 0, 2), (0, 4, 6))[0]
+    assert not connected(closed, SPEC, (2.0, 3.0), (10.0, 3.0), 0.45)
+    assert connected(gap, SPEC, (2.0, 3.0), (10.0, 3.0), 0.45)
+    narrow = world((0, 0, 2.7), (0, 3.4, 6))[0]  # 0.7 m: too narrow for a radius of 0.45
+    assert not connected(narrow, SPEC, (2.0, 3.0), (10.0, 3.0), 0.45)

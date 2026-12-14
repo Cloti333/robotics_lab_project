@@ -121,6 +121,11 @@ def main():
                   + empty + course + camera, depot, flags=re.S)
     assert "depot_collision" not in text and "fuel.gazebosim.org/1.0/OpenRobotics/models/Depot</uri>" not in text
     text = text.replace("<world name='depot'>", "<world name='obstacle'>", 1)
+    # The poses sent to the Gazebo window: 15 Hz is enough to watch, and much lighter than 60
+    scene = "filename='ignition-gazebo-scene-broadcaster-system'/>"
+    assert scene in text
+    text = text.replace(scene, scene[:-2] + ">\n      <dynamic_pose_hertz>15</dynamic_pose_hertz>"
+                        "\n      <state_hertz>15</state_hertz>\n    </plugin>", 1)
     with open(os.path.join(world, "obstacle_world.sdf"), "w") as f:
         f.write(text)
 

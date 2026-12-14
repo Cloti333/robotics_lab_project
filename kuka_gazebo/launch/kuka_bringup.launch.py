@@ -196,17 +196,26 @@ def generate_launch_description():
             ["'' if '", LaunchConfiguration('gui'), "'.lower() in ('true', '1') else ' -s'"])]}.items(),
         condition=IfCondition(ign_gz))
 
+    # /clock at clock_rate Hz of simulated time (see clock_throttle.cpp)
     clock_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name='clock_bridge',
-        arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock'],
+        arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock',
+                   '--ros-args', '-r', '/clock:=/clock_full'],
+        condition=IfCondition(ign_gz),
+        output='screen')
+    clock_throttle = Node(
+        package='kuka_control',
+        executable='clock_throttle',
+        parameters=[{'rate': ParameterValue(LaunchConfiguration('clock_rate'), value_type=float)}],
         condition=IfCondition(ign_gz),
         output='screen')
 
     vision = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('kuka_vision'), 'launch', 'cube_vision.launch.py')),
+        launch_arguments={'camera_enable_topic': LaunchConfiguration('camera_enable_topic')}.items(),
         condition=IfCondition(ign_gz))
 
     cube_model = os.path.join(
@@ -261,10 +270,16 @@ def generate_launch_description():
                               description='Max TCP rotation speed, e.g. the wrist turn [rad/s]'),
         DeclareLaunchArgument('approach_duration', default_value='1.0',
                               description='Duration of the final descent and of the lift [s]'),
+        DeclareLaunchArgument('clock_rate', default_value='100.0',
+                              description='/clock messages per simulated second'),
+        DeclareLaunchArgument('camera_enable_topic', default_value='',
+                              description='std_msgs/Bool: overhead camera on only while true '
+                                          '(empty: always on)'),
         DeclareLaunchArgument('visual_correction', default_value='true'),
         DeclareLaunchArgument('use_detachable_joint', default_value='true'),
         gazebo,
         clock_bridge,
+        clock_throttle,
         spawn_cube,
         vision,
         OpaqueFunction(function=load_robot),

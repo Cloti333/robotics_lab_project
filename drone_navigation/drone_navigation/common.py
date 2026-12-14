@@ -133,3 +133,39 @@ def lookup_near(buffer, target, source, stamp, max_lag):
         if lag > max_lag:
             raise TransformException(f"{exc} (latest is {lag:.2f} s away)")
         return latest
+
+
+class LidarGate:
+    """Subscription to the lidar cloud that the mission can switch off and on again.
+
+    Topic enable_topic (std_msgs/Bool, latched). Paused: no subscription, so no node handles
+    the clouds, and sensor_throttle slows the lidar down in Gazebo. on_change(enabled) is called after it."""
+
+    def __init__(self, node, callback, on_change=None):
+        from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+        from std_msgs.msg import Bool
+        self.node, self.callback, self.on_change = node, callback, None
+        self.topic = node.get_parameter("cloud_topic").value
+        self.enabled, self.subscription = False, None
+        self.set(True)
+        self.on_change = on_change
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                             reliability=ReliabilityPolicy.RELIABLE)
+        node.declare_parameter("lidar_enable_topic", "/quadcopter/lidar/enable")
+        node.create_subscription(Bool, node.get_parameter("lidar_enable_topic").value,
+                                 lambda m: self.set(m.data), latched)
+
+    def set(self, enabled):
+        from rclpy.qos import qos_profile_sensor_data
+        from sensor_msgs.msg import PointCloud2
+        if enabled == self.enabled:
+            return
+        self.enabled = enabled
+        if enabled:
+            self.subscription = self.node.create_subscription(
+                PointCloud2, self.topic, self.callback, qos_profile_sensor_data)
+        else:
+            self.node.destroy_subscription(self.subscription)
+            self.subscription = None
+        if self.on_change is not None:
+            self.on_change(enabled)

@@ -19,10 +19,10 @@ import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import Image
 
+from kuka_vision.camera_gate import IMAGE_QOS, CameraGate
 from kuka_vision.camera_model import (
     camera_from_parameters,
     declare_camera_parameters,
@@ -82,16 +82,19 @@ class CubeDetector(Node):
         self.last_method = None
         self.publisher = self.create_publisher(PointStamped, self.position_topic, 10)
         self.debug_publisher = self.create_publisher(Image, "/cube/debug_image", 1)
-        self.create_subscription(
-            Image, self.get_parameter("image_topic").value, self.image_callback,
-            qos_profile_sensor_data,
-        )
-        if self.use_depth:
-            self.create_subscription(
-                Image, self.get_parameter("depth_topic").value, self.depth_callback,
-                qos_profile_sensor_data,
-            )
+        self.gate = CameraGate(self, self.subscribe, self.on_camera)
         self.get_logger().info(f"Publishing cube positions on {self.position_topic}")
+
+    def subscribe(self):
+        topics = [("image_topic", self.image_callback)]
+        if self.use_depth:
+            topics.append(("depth_topic", self.depth_callback))
+        return [self.create_subscription(Image, self.get_parameter(name).value, callback, IMAGE_QOS)
+                for name, callback in topics]
+
+    def on_camera(self, _enabled):  # nothing left from before the pause
+        self.depth_frames.clear()
+        self.rgb_frames.clear()
 
     def depth_callback(self, message):
         try:

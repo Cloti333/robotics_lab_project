@@ -18,10 +18,13 @@ from launch import LaunchDescription
 from launch.actions import (
     AppendEnvironmentVariable, DeclareLaunchArgument, GroupAction, IncludeLaunchDescription,
     OpaqueFunction, TimerAction)
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from nav2_common.launch import RewrittenYaml
+
+from delivery_mission import shared_memory
 
 PAD = (1.3, 0.0)  # white cross, world
 FLOOR = -0.8
@@ -35,7 +38,17 @@ def include(package, name, arguments):
         launch_arguments=arguments.items())
 
 
+def clean_shared_memory():
+    removed, free, total = shared_memory.clean()
+    print(f'[obstacle_course] shared memory: {removed} old files removed, '
+          f'{free / 1e6:.0f} of {total / 1e6:.0f} MB free')
+    if free < 25e6:
+        print('[obstacle_course] WARNING: too little shared memory, images will be lost: close '
+              'other ROS programs, or start the container with --ipc=host')
+
+
 def setup(context, *args, **kwargs):
+    clean_shared_memory()
     lc = lambda name: LaunchConfiguration(name).perform(context)  # noqa: E731
     num = lambda name: float(lc(name))  # noqa: E731
     nav = get_package_share_directory('drone_navigation')
@@ -48,6 +61,8 @@ def setup(context, *args, **kwargs):
     start = [num('drone_x'), num('drone_y'), 3.1416]
     goal = [float(v) for v in lc('goal').replace(',', ' ').split()]
     nav2_params = os.path.join(nav, 'config', 'nav2_params.yaml')
+    # Mapping needs the points, flying on a finished map does not
+    lidar_rate = lc('lidar_rate') or ('10' if mode == 'explore' else '5')
     lifecycle = {'autostart': True, 'node_names': ['planner_server']}
 
     def spawn(model, x, y):
@@ -78,65 +93,93 @@ def setup(context, *args, **kwargs):
         AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH', models),
         # (not scoped: its event handlers read its arguments later, see delivery.launch.py)
         include('kuka_gazebo', 'kuka_bringup.launch.py', {
-            'run_pick': 'false', 'world': 'obstacle', 'gui': lc('gui'), 'unpause_delay': '8.0'}),
+            'run_pick': 'false', 'world': 'obstacle', 'gui': lc('gui'), 'unpause_delay': '8.0',
+            'max_linear_speed': lc('arm_speed'), 'max_angular_speed': '2.0',
+            'camera_enable_topic': '/overhead_camera/enable'}),
         spawn('white_cross', *PAD),
         spawn('drone_station', start[0], start[1]),
         GroupAction([include('quadcopter_description', 'spawn_quadcopter.launch.py', {
             'x': str(start[0]), 'y': str(start[1]), 'z': '0.06', 'yaw': str(start[2]),
             'robot_name': 'quadcopter', 'namespace': 'quadcopter', 'start_gazebo': 'false',
             'world': 'depot',  # not used: else it inherits 'obstacle', which it does not know
-            'payload_model': 'red_cube', 'payload_link': 'cube_link'})], scoped=True),
+            'payload_model': 'red_cube', 'payload_link': 'cube_link',
+            'lidar_rate': lidar_rate})], scoped=True),
         Node(package='kuka_task', executable='load_drone', name='load_drone', output='screen',
              parameters=[sim, {
                  'move_action': '/move_to_pose', 'gripper_action': '/gripper_controller/gripper_cmd',
                  'tcp_topic': '/cartesian_planner/tcp_pose', 'attach_topic': '/gripper/attach',
                  'detach_topic': '/gripper/detach', 'attach_state_topic': '/gripper/attach_state',
                  'robot_x': 0.0, 'robot_y': 0.0, 'robot_yaw': 0.0, 'visual_correction': True,
-                 'use_detachable_joint': True, 'approach_duration': 1.0, 'drone_timeout': 3600.0}]),
+                 'use_detachable_joint': True, 'approach_duration': 0.8, 'drone_timeout': 3600.0,
+                 'camera_enable_topic': '/overhead_camera/enable', 'vision_window': 0.3,
+                 'vision_timeout': 8.0, 'pick_attempts': 3}]),
+
+        # Gazebo renders every sensor fast only while its users ask for it
+        Node(package='kuka_control', executable='sensor_throttle', output='screen', parameters=[{
+            'enable_topics': ['/quadcopter/lidar/enable', '/quadcopter/camera/enable',
+                              '/overhead_camera/enable'],
+            'sensors': ['/quadcopter/lidar', '/quadcopter/camera/image', '/overhead_camera'],
+            'rates': [float(lidar_rate), 10.0, 5.0], 'idle_rate': num('idle_rate')}]),
 
         # --- what the drone has: lidar height, SLAM, layer maps, Nav2 ---
-        Node(package='drone_navigation', executable='lidar_odom', output='screen',
-             parameters=[sim, {'scale_error': num('scale_error'), 'yaw_drift': num('yaw_drift')}]),
-        Node(package='drone_navigation', executable='cloud_slicer', output='screen',
-             parameters=[sim, band, {'slam_min_z': 1.1, 'slam_max_z': 2.1,
-                                     'initial_layer_z': heights[0]}]),
-        Node(package='drone_navigation', executable='layer_mapper', output='screen',
-             parameters=[sim, band, {
-                 'layer_heights': heights, 'initial_layer_z': heights[0], 'map_dir': map_dir,
-                 'load': mode == 'map',
-                 # the inside of the depot: the drone never plans outside it
-                 'origin_x': start[0] - 24.4, 'origin_y': start[1] - 8.0, 'width': 31.0,
-                 'height': 16.0, 'voxel_min_z': 0.15, 'voxel_max_z': 8.0, 'free_range': 14.0}]),
-        *localization,
-        Node(package='nav2_planner', executable='planner_server', name='planner_server',
-             namespace='height_planner', output='screen',
-             parameters=[RewrittenYaml(
-                 source_file=os.path.join(nav, 'config', 'height_planner.yaml'), root_key='',
-                 convert_types=True, param_rewrites={'robot_radius': RADIUS})]),
-        # A little later: started together, the two may miss each other's first answer
-        TimerAction(period=4.0, actions=[
-            Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
-                 name='lifecycle_manager', namespace='height_planner', output='screen',
-                 parameters=[sim, lifecycle])]),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(
-                get_package_share_directory('nav2_bringup'), 'launch', 'navigation_launch.py')),
-            # namespace: else it inherits the drone's, from the spawn launch above
-            launch_arguments={'namespace': '', 'use_sim_time': 'true', 'autostart': 'true',
-                              'params_file': RewrittenYaml(
-                                  source_file=nav2_params, root_key='', convert_types=True,
-                                  param_rewrites={
-                                      'robot_radius': RADIUS,
-                                      'odom_topic': '/quadcopter/odom_est',
-                                      'default_nav_to_pose_bt_xml': os.path.join(
-                                          nav, 'config', 'navigate_to_pose_course.xml')})}.items()),
-        Node(package='delivery_mission', executable='course_mission', output='screen',
-             remappings=[('/quadcopter/odom', '/quadcopter/odom_est')],
-             parameters=[sim, band, {
-                 'nav_mode': mode, 'goal': goal, 'map_dir': map_dir, 'table_z': -FLOOR,
-                 'layer_heights': ' '.join(str(h) for h in heights), 'max_sweeps': 12,
-                 'robot_radius': float(RADIUS),
-                 'pad_world': [*PAD, 0.0], 'start_yaw': start[2]}]),
+        # Later: when these thirty nodes start together with Gazebo, the arm's plugin may miss the
+        # answer with its robot description, and the simulation hangs. The world is still paused.
+        TimerAction(period=num('nav_delay'), actions=[
+            Node(package='drone_navigation', executable='lidar_odom', output='screen',
+                 parameters=[sim, {'scale_error': num('scale_error'), 'yaw_drift': num('yaw_drift')}]),
+            Node(package='drone_navigation', executable='cloud_slicer', output='screen',
+                 parameters=[sim, band, {'slam_min_z': 1.1, 'slam_max_z': 2.1,
+                                         'initial_layer_z': heights[0]}]),
+            Node(package='drone_navigation', executable='layer_mapper', output='screen',
+                 parameters=[sim, band, {
+                     'layer_heights': heights, 'initial_layer_z': heights[0], 'map_dir': map_dir,
+                     'load': mode == 'map', 'update': mode == 'explore',
+                     # the inside of the depot: the drone never plans outside it
+                     'origin_x': start[0] - 24.4, 'origin_y': start[1] - 8.0, 'width': 31.0,
+                     'height': 16.0, 'voxel_min_z': 0.15, 'voxel_max_z': 8.0, 'free_range': 14.0}]),
+            *localization,
+            Node(package='nav2_planner', executable='planner_server', name='planner_server',
+                 namespace='height_planner', output='screen',
+                 parameters=[RewrittenYaml(
+                     source_file=os.path.join(nav, 'config', 'height_planner.yaml'), root_key='',
+                     convert_types=True, param_rewrites={'robot_radius': RADIUS})]),
+            # A little later: started together, the two may miss each other's first answer
+            TimerAction(period=4.0, actions=[
+                Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
+                     name='lifecycle_manager', namespace='height_planner', output='screen',
+                     parameters=[sim, lifecycle])]),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(
+                    get_package_share_directory('nav2_bringup'), 'launch', 'navigation_launch.py')),
+                # namespace: else it inherits the drone's, from the spawn launch above
+                launch_arguments={'namespace': '', 'use_sim_time': 'true', 'autostart': 'true',
+                                  'params_file': RewrittenYaml(
+                                      source_file=nav2_params, root_key='', convert_types=True,
+                                      param_rewrites={
+                                          'robot_radius': RADIUS,
+                                          'odom_topic': '/quadcopter/odom_est',
+                                          **{k: lc('drone_speed') for k in (
+                                              'max_vel_x', 'max_vel_y', 'max_speed_xy')},
+                                          'min_vel_x': '-' + lc('drone_speed'),
+                                          'min_vel_y': '-' + lc('drone_speed'),
+                                          **{k: '1.5' for k in ('acc_lim_x', 'acc_lim_y')},
+                                          **{k: '-1.5' for k in ('decel_lim_x', 'decel_lim_y')},
+                                          'default_nav_to_pose_bt_xml': os.path.join(
+                                              nav, 'config', 'navigate_to_pose_course.xml')})}.items()),
+            Node(package='delivery_mission', executable='course_mission', output='screen',
+                 remappings=[('/quadcopter/odom', '/quadcopter/odom_est')],
+                 parameters=[sim, band, {
+                     'nav_mode': mode, 'goal': goal, 'map_dir': map_dir, 'table_z': -FLOOR,
+                     'layer_heights': ' '.join(str(h) for h in heights), 'max_sweeps': 12,
+                     'robot_radius': float(RADIUS), 'max_speed_z': 0.8,
+                     'nav_settle': 1.2, 'align_time': 1.0, 'load_wait': 0.5, 'load_retry_wait': 2.0,
+                     'pause_lidar': lc('pause_lidar').lower() == 'true', 'camera_on_demand': True,
+                     'pad_world': [*PAD, 0.0], 'start_yaw': start[2]}]),
+
+        ]),
+        Node(package='rviz2', executable='rviz2', output='log', parameters=[sim],
+             arguments=['-d', os.path.join(nav, 'config', 'obstacle_course.rviz')],
+             condition=IfCondition(lc('rviz'))),
 
         # --- what only the test knows ---
         Node(package='drone_navigation', executable='course_referee', output='screen',
@@ -151,7 +194,14 @@ def generate_launch_description():
     return LaunchDescription([
         arg('nav_mode', default_value='explore', choices=['explore', 'map'],
             description='explore: no map, scan and plan on the way; map: saved map + AMCL'),
-        arg('gui', default_value='true'),
+        arg('gui', default_value='true', description='Gazebo window (false: much faster)'),
+        arg('rviz', default_value='false', description='Open RViz too'),
+        arg('drone_speed', default_value='1.4', description='Nav2 speed limit [m/s]'),
+        arg('arm_speed', default_value='0.8', description='Speed of the long arm moves [m/s]'),
+        arg('pause_lidar', default_value='true',
+            description='Lidar off from the cross in view to the next take-off'),
+        arg('lidar_rate', default_value='', description='Hz (default: 5 on the map, 10 exploring)'),
+        arg('idle_rate', default_value='0.5', description='Hz of a sensor that is paused'),
         arg('drone_x', default_value='21.8', description='Drone station, world'),
         arg('drone_y', default_value='0.0'),
         arg('goal', default_value='20.3 0.2',
@@ -163,5 +213,6 @@ def generate_launch_description():
         arg('yaw_drift', default_value='0.002', description='Odometry drift: rad per metre'),
         arg('map_dir', default_value='~/ros2_ws/src/test_results/obstacle_course/maps'),
         arg('csv', default_value=''),
+        arg('nav_delay', default_value='6.0', description='s between Gazebo and the navigation'),
         OpaqueFunction(function=setup),
     ])

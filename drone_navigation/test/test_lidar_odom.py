@@ -58,3 +58,11 @@ def test_table_below_the_drone():
         assert abs(t.update(z if z > 1.1 else z - 0.8) - z) < 0.04
         z += 0.02
     assert t.surface == 0.0
+
+
+def test_landing_while_the_lidar_was_paused():
+    t = SurfaceTracker()
+    assert t.update(1.5) == 1.5
+    # next cloud after the landing (0.64 m lower) on the 0.8 m table, floor hidden
+    assert abs(t.update(0.06, climb=-0.64) - 0.86) < 1e-9
+    assert abs(t.update(1.3, climb=0.44) - 1.3) < 1e-9  # take-off: the floor is back in view

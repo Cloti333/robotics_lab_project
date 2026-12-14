@@ -1,8 +1,10 @@
 """Odometry without a known height (window test): odom_tf with z measured by the lidar.
 
-The simulated odometry gives the motion in x, y and the attitude (as visual odometry and an
-IMU would). Its height is NOT used: the height above the floor is measured with the lidar, as
-the lowest dense horizontal surface under the drone. The pose starts at (0, 0, yaw 0), since
+The simulated odometry gives the motion and the attitude (as visual odometry and an IMU
+would). Its height is NOT used: the height above the floor is measured with the lidar, as
+the lowest dense horizontal surface under the drone. Only the climb since the last cloud comes
+from the odometry: 0.1-0.2 s between two clouds, and the landing while the lidar is paused
+(LidarGate). The pose starts at (0, 0, yaw 0), since
 the drone does not know where it is in the building either, and drifts on purpose (scale_error,
 yaw_drift), so slam_toolbox has something to correct.
 
@@ -17,10 +19,8 @@ from collections import deque
 import numpy as np
 import rclpy
 from nav_msgs.msg import Odometry
-from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import PointCloud2
 
-from drone_navigation.common import cloud_xyz, quat_to_matrix, yaw_of_quat
+from drone_navigation.common import LidarGate, cloud_xyz, quat_to_matrix, yaw_of_quat
 from drone_navigation.odom_tf import OdomTf
 
 
@@ -58,13 +58,15 @@ class SurfaceTracker:
         self.height = None
         self.rate = 0.0  # m per cloud
 
-    def update(self, measured):
+    def update(self, measured, climb=None):
+        """climb: how much the drone has climbed since the last cloud, if known."""
         last = self.height
         if last is not None:
-            if abs(measured - self.height) < self.max_step:
+            here = last if climb is None else last + climb
+            if abs(measured - here) < self.max_step:
                 self.surface = 0.0  # the floor
-            elif abs(measured + self.surface - self.height) >= self.max_step:
-                self.surface = last + self.rate - measured
+            elif abs(measured + self.surface - here) >= self.max_step:
+                self.surface = (last + self.rate if climb is None else here) - measured
         self.height = measured + self.surface
         self.rate = 0.0 if last is None else self.height - last
         return self.height
@@ -103,12 +105,13 @@ class LidarOdom(OdomTf):
         self.drift = Drift(float(self.get_parameter("scale_error").value),
                            float(self.get_parameter("yaw_drift").value))
         self.offset = np.array(self.get_parameter("lidar_offset").value)
-        self.height = None
+        self.height = None  # at the last cloud
+        self.cloud_z = None  # odometry z at the last cloud: only differences are used
         self.tracker = SurfaceTracker()
-        self.attitude = deque(maxlen=200)  # (stamp, rotation without yaw)
+        self.attitude = deque(maxlen=200)  # (stamp, rotation without yaw, odometry z)
         self.pub = self.create_publisher(Odometry, self.get_parameter("estimate_topic").value, 20)
-        self.create_subscription(PointCloud2, self.get_parameter("cloud_topic").value,
-                                 self.on_cloud, qos_profile_sensor_data)
+        self.gate = LidarGate(self, self.on_cloud, lambda on: self.get_logger().info(
+            "Lidar back on" if on else "Lidar paused: the height follows the odometry"))
 
     @staticmethod
     def seconds(stamp):
@@ -118,7 +121,7 @@ class LidarOdom(OdomTf):
         if not self.attitude:
             return
         t = self.seconds(msg.header.stamp)
-        rot = min(self.attitude, key=lambda a: abs(a[0] - t))[1]
+        _, rot, z = min(self.attitude, key=lambda a: abs(a[0] - t))
         local = cloud_xyz(msg)
         height = floor_height((local + self.offset) @ rot.T)
         if height is None:
@@ -128,7 +131,8 @@ class LidarOdom(OdomTf):
         if self.height is None:
             self.get_logger().info(f"Floor found: the drone is {height:.2f} m above it")
         before = self.tracker.surface
-        self.height = self.tracker.update(height)
+        self.height = self.tracker.update(height, None if self.cloud_z is None else z - self.cloud_z)
+        self.cloud_z = z
         if abs(self.tracker.surface - before) > 0.05:
             self.get_logger().info(f"Lowest surface in view: {self.tracker.surface:.2f} m above the floor")
 
@@ -137,13 +141,13 @@ class LidarOdom(OdomTf):
         yaw = yaw_of_quat(q.x, q.y, q.z, q.w)
         c, s = math.cos(yaw), math.sin(yaw)
         level = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
-        self.attitude.append((self.seconds(msg.header.stamp),
-                              level @ quat_to_matrix(q.x, q.y, q.z, q.w)))
         p = msg.pose.pose.position
+        self.attitude.append((self.seconds(msg.header.stamp),
+                              level @ quat_to_matrix(q.x, q.y, q.z, q.w), p.z))
         x, y, turn = self.drift.update(p.x, p.y, yaw)
         if self.height is None:
             return
-        p.x, p.y, p.z = x, y, self.height
+        p.x, p.y, p.z = x, y, self.height + p.z - self.cloud_z
         ct, st = math.cos(turn / 2), math.sin(turn / 2)  # q_z(turn) * q
         q.x, q.y, q.z, q.w = (ct * q.x - st * q.y, ct * q.y + st * q.x,
                               ct * q.z + st * q.w, ct * q.w - st * q.z)

@@ -72,7 +72,8 @@ class PickCube(Node):
         p("gripper_closed", 0.45)
         p("gripper_max_effort", 30.0)
         # Vision.
-        p("vision_window", 0.5)  # s of samples to average
+        p("vision_window", 0.5)  # s (simulated) covered by the samples to average
+        p("vision_samples", 3)  # at least
         p("vision_timeout", 15.0)
         p("visual_correction", True)
         p("max_visual_correction", 0.03)
@@ -95,7 +96,8 @@ class PickCube(Node):
         self.create_subscription(PointStamped, self.param("gripper_topic"), self.on_gripper, 10)
         self.create_subscription(PoseStamped, self.param("tcp_topic"), self.on_tcp, 10)
         self.create_subscription(String, self.param("attach_state_topic"), self.on_attach_state, 10)
-        self.create_subscription(JointState, "/joint_states", self.on_joint_states, 10)
+        self.joint_sub = self.create_subscription(JointState, "/joint_states",
+                                                  self.on_joint_states, 10)
 
         yaw = float(self.param("robot_yaw"))
         self.world_to_base_rot = np.array(
@@ -109,13 +111,17 @@ class PickCube(Node):
 
     def on_cube(self, msg):
         with self.lock:
-            self.cube_samples.append((time.monotonic(), self.to_base(msg.point)))
+            self.cube_samples.append((self.seconds(msg.header.stamp), self.to_base(msg.point)))
             self.cube_samples = self.cube_samples[-200:]
 
     def on_gripper(self, msg):
         with self.lock:
-            self.gripper_samples.append((time.monotonic(), self.to_base(msg.point)))
+            self.gripper_samples.append((self.seconds(msg.header.stamp), self.to_base(msg.point)))
             self.gripper_samples = self.gripper_samples[-200:]
+
+    @staticmethod
+    def seconds(stamp):
+        return stamp.sec + stamp.nanosec * 1e-9
 
     def on_tcp(self, msg):
         with self.lock:
@@ -126,24 +132,32 @@ class PickCube(Node):
         self.get_logger().info(f"Detachable joint: {msg.data}")
 
     def on_joint_states(self, _msg):
-        self.have_joint_states = True
+        self.have_joint_states = True  # that is all: hundreds of messages a second are dear
+        if self.joint_sub is not None:
+            self.destroy_subscription(self.joint_sub)
+            self.joint_sub = None
 
     def to_base(self, point):
         world = np.array([point.x, point.y, point.z])
         return self.world_to_base_rot @ (world - self.robot_origin)
 
     def averaged(self, samples_attr, window, timeout):
-        """Median of the samples received during `window` seconds (waits up to timeout)."""
-        start = time.monotonic()
+        """Median of the images taken from now on, over `window` simulated seconds. Waits for
+        them up to `timeout` simulated seconds: a slow PC only makes it wait longer."""
+        begin = self.sim_now()
         with self.lock:
             setattr(self, samples_attr, [])
-        while time.monotonic() - start < timeout:
-            time.sleep(0.1)
+        while rclpy.ok() and self.sim_now() - begin < timeout:
+            time.sleep(0.02)
             with self.lock:
-                samples = list(getattr(self, samples_attr))
-            if samples and samples[-1][0] - samples[0][0] >= window and len(samples) >= 3:
+                samples = [s for s in getattr(self, samples_attr) if s[0] >= begin]
+            if len(samples) >= int(self.param("vision_samples")) \
+                    and samples[-1][0] - samples[0][0] >= window:
                 return np.median(np.array([s[1] for s in samples]), axis=0)
         return None
+
+    def sim_now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
 
     def wait_future(self, future, timeout):
         start = time.monotonic()
@@ -221,7 +235,8 @@ class PickCube(Node):
             # No state message: either already detached or a release with initial_attach.
             self.detach_pub.publish(Empty())
 
-    def run(self):
+    def prepare(self):
+        """Everything that does not need the cube: servers up, arm at home, gripper open."""
         self.get_logger().info("Waiting for joint states, planner and gripper action servers")
         while rclpy.ok() and not self.have_joint_states:
             time.sleep(0.2)
@@ -236,17 +251,19 @@ class PickCube(Node):
 
         yaw = float(self.param("grasp_yaw")) - float(self.param("robot_yaw"))
         home = np.array(self.param("home_position"), dtype=float)
-        if not self.move(home, yaw, label="home"):
-            return False
+        return (self.move(home, yaw, label="home")
+                and self.gripper(self.param("gripper_open"), "open"))
 
+    def run(self):
+        return self.prepare() and self.pick()
+
+    def pick(self):
+        yaw = float(self.param("grasp_yaw")) - float(self.param("robot_yaw"))
         cube = self.averaged("cube_samples", self.param("vision_window"), self.param("vision_timeout"))
         if cube is None:
             self.get_logger().error("No cube detection from the camera")
             return False
         self.get_logger().info(f"Cube (vision, base frame): {np.round(cube, 4).tolist()}")
-
-        if not self.gripper(self.param("gripper_open"), "open"):
-            return False
 
         pregrasp = cube + np.array([0.0, 0.0, self.param("pregrasp_height")])
         if not self.move(pregrasp, yaw, label="pre-grasp"):
@@ -293,7 +310,6 @@ class PickCube(Node):
         return tcp[:2] + (cube[:2] - gripper_vis[:2])
 
     def check_success(self, cube_before):
-        time.sleep(0.3)
         cube_after = self.averaged("cube_samples", 0.3, 20.0)
         with self.lock:
             tcp = None if self.tcp is None else self.tcp.copy()

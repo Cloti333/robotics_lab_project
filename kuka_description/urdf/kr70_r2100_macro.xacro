@@ -11,7 +11,7 @@
     <link name="${prefix}base_link">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/base_link.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/base_link.stl"/>
         </geometry>
         <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
       </collision>
@@ -29,7 +29,7 @@
     <link name="${prefix}link_1">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_1.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_1.stl"/>
         </geometry>
         <origin rpy="3.1415927 0.0 0.0" xyz="0.0 0.0 0.236000"/>
       </collision>
@@ -48,7 +48,7 @@
     <link name="${prefix}link_2">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_2.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_2.stl"/>
         </geometry>
         <origin rpy="1.5707963 0.0 1.5707963" xyz="-0.575000 -0.175000 0.054000 "/>
       </collision>
@@ -67,7 +67,7 @@
     <link name="${prefix}link_3">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_3.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_3.stl"/>
         </geometry>
         <origin rpy="1.5707963 0.0 -0.0" xyz="-0.175000 1.465000 0.151500"/>
       </collision>
@@ -86,7 +86,7 @@
     <link name="${prefix}link_4">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_4.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_4.stl"/>
         </geometry>
         <origin rpy="0.0 1.5707963 0" xyz="-1.515000 0 0.483050"/>
       </collision>
@@ -105,7 +105,7 @@
     <link name="${prefix}link_5">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_5.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_5.stl"/>
         </geometry>
         <origin rpy="1.5707963 0.0 -0.0" xyz="-1.210000 1.515000 -0.047950"/>
       </collision>
@@ -124,7 +124,7 @@
     <link name="${prefix}link_6">
       <collision>
         <geometry>
-          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision/link_6.stl"/>
+          <mesh filename="file://$(arg pkg_path)/meshes/kr70_r2100/collision_hull/link_6.stl"/>
         </geometry>
         <origin rpy="-0.0 1.5707963 -0.0" xyz="-1.515000 0.0 1.359000"/>
       </collision>

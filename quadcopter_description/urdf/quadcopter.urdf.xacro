@@ -7,6 +7,8 @@
   <xacro:arg name="payload_link" default="cube_link"/>
   <xacro:arg name="use_camera" default="true"/>
   <xacro:arg name="use_lidar" default="true"/>
+  <xacro:arg name="lidar_rate" default="10"/>
+  <xacro:arg name="camera_rate" default="10"/>
 
   <xacro:include filename="$(find quadcopter_description)/urdf/quadcopter_macro.xacro"/>
 
@@ -14,5 +16,7 @@
                     payload_model="$(arg payload_model)"
                     payload_link="$(arg payload_link)"
                     use_camera="$(arg use_camera)"
-                    use_lidar="$(arg use_lidar)"/>
+                    use_lidar="$(arg use_lidar)"
+                    lidar_rate="$(arg lidar_rate)"
+                    camera_rate="$(arg camera_rate)"/>
 </robot>

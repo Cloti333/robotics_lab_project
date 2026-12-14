@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.8)
 project(kuka_control)
 
+# Optimized unless asked otherwise: the controller runs at every physics step, and Eigen and KDL
+# without optimization are many times slower
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
@@ -24,6 +30,8 @@ find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(rosgraph_msgs REQUIRED)
+find_package(ignition-transport11 REQUIRED)
 find_package(kuka_interfaces REQUIRED)
 
 # Shared KDL model helpers
@@ -52,11 +60,20 @@ target_link_libraries(cartesian_planner kuka_kdl_model)
 ament_target_dependencies(cartesian_planner
   rclcpp rclcpp_action trajectory_msgs sensor_msgs geometry_msgs nav_msgs kuka_interfaces)
 
+# /clock at a lower rate for the ROS nodes
+add_executable(clock_throttle src/clock_throttle.cpp)
+ament_target_dependencies(clock_throttle rclcpp rosgraph_msgs)
+
+# Cameras and lidar at a lower rate while nobody needs them
+add_executable(sensor_throttle src/sensor_throttle.cpp)
+ament_target_dependencies(sensor_throttle rclcpp std_msgs)
+target_link_libraries(sensor_throttle ignition-transport11::core)
+
 install(TARGETS computed_torque_controller
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
   RUNTIME DESTINATION bin)
-install(TARGETS cartesian_planner DESTINATION lib/${PROJECT_NAME})
+install(TARGETS cartesian_planner clock_throttle sensor_throttle DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 
