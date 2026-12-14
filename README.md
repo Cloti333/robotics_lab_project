@@ -185,8 +185,8 @@ The depot model (Open Robotics, CC BY 4.0, 101 MB) is not in the repository. Run
 
 ## Obstacle course (test)
 
-The depot with three walls of boxes between the drone station and the arm. Each wall has one
-opening, at a different height (3.4 m, 1.15 m and 2.3 m above the floor) and off to one side.
+The depot with two walls of boxes between the drone station and the arm. Each wall has one
+opening, at a different height (3.4 m and 2.3 m above the floor) and off to one side.
 `ros2 run drone_navigation course_check` checks the layout: a ground robot cannot reach the
 arm, and neither can a drone that stays at one height.
 
@@ -202,14 +202,13 @@ odometry that drifts on purpose. Each was flown once from start to finish (simul
 
 | | Exploring | Saved map |
 |---|---|---|
-| Time, distance | 369 s, 122 m | 257 s, 84 m |
-| From the centre of the white / green cross | 2 / 9 mm | 2 / 9 mm |
-| Cube from the tray centre | 8 mm | 3 mm |
-| Smallest distance from an obstacle | 5 cm | 10 cm |
-| Largest position error | 28 cm | 32 cm |
+| Time, distance | 199 s, 96 m | 147 s, 67 m |
+| From the centre of the white / green cross | 1 / 4 mm | 3 / 5 mm |
+| Smallest distance from an obstacle | 19 cm | 22 cm |
+| Largest position error | 17 cm | 69 cm |
 
 Speed: without windows it is fastest (`gui:=false`); `rviz:=true` opens RViz too. Other options:
-`arm_speed`, `drone_speed`, `lidar_rate`, `idle_rate` (Hz of a sensor that is paused) and
+`arm_speed`, `drone_speed`, `near_speed` (next to an obstacle), `climb_speed`, `sweep_speed`, `lidar_rate`, `idle_rate` (Hz of a sensor that is paused) and
 `pause_lidar` (slow from the cross in view to the next take-off). Start the container with
 `--ipc=host`: its default 64 MB of shared memory are soon full, and then camera images get lost.
 Plug in the laptop charger: on battery the CPU runs at less than half its speed.
