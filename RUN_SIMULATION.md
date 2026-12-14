@@ -167,7 +167,7 @@ Press `Ctrl+C` in terminal 1. If a Gazebo process is left over, run `pkill -f "i
 
 | Symptom | Fix |
 |---|---|
-| No warehouse | `kuka_gazebo/models/depot` is missing, or the workspace was not built and sourced again after adding it |
+| Gazebo does not respond at start | It is downloading the depot model; run `scripts/fetch_depot_model.sh` once and build again (see README, "Depot world") |
 | Gazebo window does not open | Run `xhost +local:` on the host, then check `echo $DISPLAY` inside the container |
 | Spawner times out / controllers not active | Increase `unpause_delay` (e.g. `unpause_delay:=15.0`) on a slow machine |
 | Arm drops at start | Gazebo was unpaused by hand before the controllers loaded; restart and let `auto_start` unpause it |

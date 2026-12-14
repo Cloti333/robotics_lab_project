@@ -14,3 +14,7 @@ test_results/nav_false_cross_search_view.png
 drone_maps_new/
 test_results/window_test/
 test_results/obstacle_course/
+
+# Depot model (101 MB): scripts/fetch_depot_model.sh
+/kuka_gazebo/models/depot/*
+!/kuka_gazebo/models/depot/ATTRIBUTION.md
