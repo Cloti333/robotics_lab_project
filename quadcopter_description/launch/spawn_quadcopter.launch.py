@@ -11,6 +11,7 @@ ROS topics (namespace defaults to "quadcopter"):
   /quadcopter/enable               std_msgs/Bool         -> arm (true) / disarm the motors
   /quadcopter/odom                 nav_msgs/Odometry     <- ground-truth odometry
   /quadcopter/imu                  sensor_msgs/Imu       <- gyroscope and accelerometer, with noise
+  /quadcopter/payload/force        geometry_msgs/WrenchStamped <- load cell under the tray
   /quadcopter/joint_states         sensor_msgs/JointState (rotors) -> robot_state_publisher
   /quadcopter/payload/attach       std_msgs/Empty        -> weld the payload to the tray
   /quadcopter/payload/detach       std_msgs/Empty        -> release it
@@ -141,6 +142,7 @@ def launch_setup(context, *args, **kwargs):
         f'/model/{name}/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
         f'/{ns}/joint_states@sensor_msgs/msg/JointState[ignition.msgs.Model',
         f'/{ns}/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU',
+        f'/{ns}/payload/force@geometry_msgs/msg/WrenchStamped[ignition.msgs.Wrench',
         f'/{ns}/payload/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
         f'/{ns}/payload/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
         f'/{ns}/payload/attach_state@std_msgs/msg/String[ignition.msgs.StringMsg',

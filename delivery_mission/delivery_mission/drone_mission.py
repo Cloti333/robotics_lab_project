@@ -33,7 +33,8 @@ States (published lower-case on /<ns>/mission_state, latched):
   LAND       descend at landing_speed on the camera estimate
   LANDED     (white cross) disarmed, within land_tolerance of the cross: publishes
              /<ns>/landing_pad and /<ns>/tray_pose for the arm, then (nav modes) waits
-             for /delivery/state = "loaded". After "failed" it waits load_retry_wait more,
+             for /delivery/state = "loaded" and for the weight of the cube on the tray
+             (payload_scale). After "failed" it waits load_retry_wait more,
              then flies home without the cube
   DEPART     (nav modes) take off again, back out to the approach point, then
              CLIMB / NAV towards the green cross
@@ -124,6 +125,7 @@ class DroneMission(Node):
         p("approach_max", 1.8)
         p("nav_retries", 2)
         p("load_wait", 3.0)  # s after "loaded" before leaving
+        p("payload_mass", 0.05)  # kg, the cube: on board if the scale shows more than half
         p("load_retry_wait", 10.0)  # s after "failed" for a late "loaded", then home empty
         p("nav_settle", 1.5)  # s of hovering after a height change, the costmaps refill
         # Sensors only while they are needed (sensor_throttle then slows them down)
@@ -220,6 +222,9 @@ class DroneMission(Node):
         self.home_xy = None
         self.white_xy = None  # white cross measured by the camera in this mission
         self.delivery_state = None
+        self.mass = None  # kg on the tray (payload_scale), None: no scale
+        self.mass_since = None  # (cube on board?, since when)
+        self.masses = []  # since the take-off with the cube
         self.loaded_at = self.load_failed_at = None
         self.settle = float(self.param("nav_settle"))
         self.explore_status = None
@@ -256,6 +261,7 @@ class DroneMission(Node):
             self.create_subscription(Twist, "/cmd_vel", self.on_nav_cmd, 10)
             self.create_subscription(String, "/explore/status", self.on_explore_status, latched)
             self.create_subscription(String, "/delivery/state", self.on_delivery, latched)
+            self.create_subscription(Float64, f"{self.ns}/payload/mass", self.on_mass, 10)
             for i in range(len(self.heights)):
                 self.create_subscription(OccupancyGrid, f"/drone_map/layer_{i}",
                                          lambda m, i=i: self.on_layer(i, m), latched)
@@ -379,6 +385,24 @@ class DroneMission(Node):
 
     def on_delivery(self, msg):
         self.delivery_state = msg.data
+
+    def on_mass(self, msg):
+        self.mass = msg.data
+        on_board = self.mass > 0.5 * float(self.param("payload_mass"))
+        if self.mass_since is None or self.mass_since[0] != on_board:
+            self.mass_since = (on_board, self.now())
+        if self.loaded_at is not None and self.state not in ("LANDED", "HOME"):
+            self.masses.append(self.mass)
+            if self.cube_on_board() is False:
+                self.get_logger().error(
+                    f"The scale shows {1000 * self.mass:.0f} g: the cube is gone",
+                    throttle_duration_sec=10.0)
+
+    def cube_on_board(self):
+        """What the scale says once it has said it for 1 s; None: no scale, or not sure yet."""
+        if self.mass_since is None or self.now() - self.mass_since[1] < 1.0:
+            return None
+        return self.mass_since[0]
 
     def on_layer(self, index, msg):
         info = msg.info
@@ -1032,9 +1056,22 @@ class DroneMission(Node):
             self.cmd_pub.publish(Twist())
             if self.mode == "route":
                 return
+            # The arm says when it is out of the way, the scale whether the cube is there
             if self.delivery_state == "loaded" and self.loaded_at is None:
-                self.loaded_at = t
-                self.get_logger().info("The arm reports the cube loaded")
+                if self.mass is None:
+                    self.loaded_at = t
+                    self.get_logger().info("The arm reports the cube loaded (no scale)")
+                elif self.cube_on_board():
+                    self.loaded_at = t
+                    self.load_failed_at = None
+                    self.get_logger().info(
+                        f"The arm is done and the scale shows {1000 * self.mass:.0f} g: loaded")
+                elif self.cube_on_board() is False and self.load_failed_at is None:
+                    self.load_failed_at = t
+                    self.get_logger().warning(
+                        "The arm reports the cube loaded, but the scale shows {:.0f} g: waiting {:.0f} "
+                        "s, then home without it".format(1000 * self.mass,
+                                                         float(self.param("load_retry_wait"))))
             elif self.delivery_state == "failed" and self.load_failed_at is None:
                 self.load_failed_at = t
                 self.get_logger().warning("The arm could not load the cube: waiting {:.0f} s, then "
@@ -1083,7 +1120,13 @@ class DroneMission(Node):
         if self.target_kind == "green":
             self.get_logger().info(
                 f"HOME: landed on the green cross ({miss * 1000:.0f} mm from its centre)"
-                + (" WITHOUT the cube" if self.loaded_at is None else ""))
+                + (" WITHOUT the cube"
+                   if self.loaded_at is None or self.cube_on_board() is False else ""))
+            if self.masses:
+                self.get_logger().info(
+                    "Scale: {:.1f} g now, {:.1f} to {:.1f} g in flight (mean {:.1f})".format(
+                        1000 * self.mass, 1000 * min(self.masses), 1000 * max(self.masses),
+                        1000 * sum(self.masses) / len(self.masses)))
             self.set_state("HOME")
             self.save_maps()
             return

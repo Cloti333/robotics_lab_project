@@ -147,6 +147,12 @@ def generate_launch_description():
         }],
         output='screen')
 
+    payload_scale = Node(
+        package='delivery_mission',
+        executable='payload_scale',
+        parameters=[{'use_sim_time': True}],
+        output='screen')
+
     load_drone = Node(
         package='kuka_task',
         executable='load_drone',
@@ -219,6 +225,7 @@ def generate_launch_description():
         spawn_station,
         GroupAction([drone], scoped=True),
         navigation,
+        payload_scale,
         drone_mission,
         load_drone,
     ])

@@ -37,6 +37,7 @@ setup(
             "drone_mission = delivery_mission.drone_mission:main",
             "window_mission = delivery_mission.window_mission:main",
             "course_mission = delivery_mission.course_mission:main",
+            "payload_scale = delivery_mission.payload_scale:main",
         ],
     },
 )

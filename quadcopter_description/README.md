@@ -16,6 +16,7 @@ X-configuration quadcopter (about 470 mm motor to motor, 266 mm propellers, 1.13
 * Colours follow the original kit: the two front arms (`rotor_0`, `rotor_2`) are red, the two rear arms are white, and plates, motors, propellers, battery and tray are black.
 * The rotors are `rotor_0..3` (front-right ccw, back-left ccw, front-left cw, back-right cw), driven by `MulticopterMotorModel`. Max thrust is 34 N, so the thrust-to-weight ratio is about 3 empty, or 2 with a 0.5 kg payload.
 * `MulticopterVelocityControl` takes a velocity command and handles attitude and thrust, from the true state. With `own_controller:=true` it is left out and `drone_control/flight_controller` commands the motors from the drone's own estimate (obstacle course).
+* A load cell between the tray and the body: the payload is welded to the tray, so its weight goes through the cell. Noise 0.02 N (2 g) and an unknown zero, which `delivery_mission/payload_scale` removes when the drone lands; that node publishes the mass. The world file needs the `ForceTorque` and `Imu` systems.
 * An IMU at the centre of `base_link`, 250 Hz on `/quadcopter/imu`, with noise and a constant bias; no orientation.
 * `payload_link` is the centre of the 11 x 11 cm tray on the top plate, which has a 12 mm rim. It sits inside the propeller disks, so a box placed there by the KUKA does not touch the props. A `DetachableJoint` welds the payload model to the drone on request.
 * An optional downward camera (`camera_link`, 75 mm ahead of and 25 mm below `base_link`; `camera_optical_frame`) runs at 320x240 and 10 Hz with a 1.2 rad field of view. The delivery mission uses it to find the white landing cross.
@@ -48,6 +49,8 @@ ros2 topic pub -r 10 /quadcopter/cmd_vel geometry_msgs/msg/Twist "{linear: {z: 0
 | `/quadcopter/cmd_vel` | geometry_msgs/Twist | velocity command (linear, angular.z = yaw rate) |
 | `/quadcopter/odom` | nav_msgs/Odometry | ground-truth odometry (`truth_topic` gives it another name) |
 | `/quadcopter/imu` | sensor_msgs/Imu | gyroscope and accelerometer |
+| `/quadcopter/payload/force` | geometry_msgs/WrenchStamped | load cell under the tray |
+| `/quadcopter/payload/mass` | std_msgs/Float64 | kg on the tray (from `payload_scale`) |
 | `/quadcopter/payload/attach`, `/detach` | std_msgs/Empty | weld / release the payload |
 | `/quadcopter/payload/attach_state` | std_msgs/String | `attached` / `detached` |
 | `/quadcopter/camera/image`, `camera_info` | sensor_msgs | downward camera |

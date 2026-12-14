@@ -228,6 +228,27 @@
         <origin xyz="0 0 0.003" rpy="0 0 0"/>
       </xacro:box_inertial>
     </link>
+    <!--
+      Load cell between the tray and the body: the force on this joint, 100 Hz on
+      /<ns>/payload/force, with the noise and the unknown zero of a real one. The payload is
+      welded to the tray, not to the body, so that its weight goes through here. Needs the
+      ForceTorque system in the world file. delivery_mission/payload_scale turns it into a mass.
+    -->
+    <gazebo reference="payload_tray_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+      <sensor name="load_cell" type="force_torque">
+        <always_on>true</always_on>
+        <update_rate>100</update_rate>
+        <topic>/${ns}/payload/force</topic>
+        <force_torque>
+          <frame>child</frame>
+          <measure_direction>parent_to_child</measure_direction>
+          <force>
+            <xacro:imu_noise stddev="0.02" bias="0.05"/>
+          </force>
+        </force_torque>
+      </sensor>
+    </gazebo>
 
     <!-- Attach point: centre of the tray surface (a box resting here is welded to the drone) -->
     <joint name="payload_joint" type="fixed">
@@ -451,7 +472,7 @@
     <gazebo>
       <plugin filename="ignition-gazebo-detachable-joint-system"
               name="ignition::gazebo::systems::DetachableJoint">
-        <parent_link>base_link</parent_link>
+        <parent_link>payload_tray</parent_link>
         <child_model>${payload_model}</child_model>
         <child_link>${payload_link}</child_link>
         <initial_attach>false</initial_attach>

@@ -208,6 +208,11 @@ The drone gets nothing from Gazebo but its sensors and motors, as a real one wou
    estimate it levels and sinks, and after 3 s it stops the motors. `own_controller:=false` uses
    Gazebo's controller instead, which reads the true attitude and speed.
 
+4. A load cell under the tray weighs the cube (`payload_scale`, `/quadcopter/payload/mass`). The
+   drone takes off again when the arm says "loaded", which means it is out of the way, and the
+   scale shows more than half the cube's 50 g. If the arm says "loaded" and the scale shows
+   nothing, the drone goes home without the cube.
+
 Only the referee sees the true pose (`/referee/ground_truth`), to measure the errors. One flight
 each, with the windows open (simulated time):
 

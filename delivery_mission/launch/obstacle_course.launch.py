@@ -187,6 +187,8 @@ def setup(context, *args, **kwargs):
             # The answer to a lifecycle manager can get lost, and then it waits for ever
             Node(package='drone_navigation', executable='lifecycle_watchdog', output='screen',
                  parameters=[{'groups': managed}]),
+            Node(package='delivery_mission', executable='payload_scale', output='screen',
+                 parameters=[sim]),
             Node(package='delivery_mission', executable='course_mission', output='screen',
                  condition=IfCondition(lc('mission')),
                  remappings=[('/quadcopter/odom', '/quadcopter/odom_est')],
