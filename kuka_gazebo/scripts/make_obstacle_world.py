@@ -2,7 +2,7 @@
 """Writes world/obstacle_world.sdf and world/obstacle_course.yaml: the obstacle course.
 
 The empty depot, the KUKA cell of depot_world.sdf at its place, and between the cell and the
-drone's station three walls of stacked boxes, from side to side and up to the roof. Each wall
+drone's station two walls of stacked boxes, from side to side and up to the roof. Each wall
 has one opening, at a different height and side, and none of them touches the floor.
 The yaml has every obstacle as a box, for course_check and the referee.
 
@@ -23,7 +23,6 @@ DEPTH = 0.8
 # x, centre y and height of the opening, width, height
 WALLS = [
     {"name": "high", "x": 17.8, "y": -4.0, "z": 3.4, "w": 1.8, "h": 1.3},
-    {"name": "low", "x": 12.6, "y": 4.0, "z": 1.15, "w": 1.8, "h": 1.3},
     {"name": "middle", "x": 7.4, "y": -3.5, "z": 2.3, "w": 1.8, "h": 1.3},
 ]
 # x, y, size x, size y, height

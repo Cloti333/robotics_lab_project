@@ -65,6 +65,7 @@ class CourseMission(WindowMission):
         p("start_yaw", 3.1416)  # heading of the map frame in the arm's frame
         self.K = None  # this mission uses the camera
         self.partial = False
+        self.climb_from = None  # height to hold until the drone has stopped, then climb
         self.look_points = []
         if self.mode == "explore":
             self.target_xy = self.goal.copy()
@@ -93,6 +94,9 @@ class CourseMission(WindowMission):
         if state == "DESCEND" and self.partial:
             state = "SCAN"
             self.target = self.position().copy()
+        self.climb_from = None
+        if state == "CLIMB" and self.state == "NAV":
+            self.climb_from = float(self.position()[2])
         DroneMission.set_state(self, state, publish)
 
     def clear_spot(self, room=1.0):
@@ -247,6 +251,13 @@ class CourseMission(WindowMission):
                 self.start_sweep()
         elif self.state == "CLIMB" and not self.pieces:
             self.set_state("FAILED")
+        elif self.state == "CLIMB" and elapsed < 3.0 and self.climb_from is not None:
+            # Nav2 hands over 0.3 m before the point, still flying: first stop there, or the
+            # drone climbs while it slides towards the wall
+            err = self.fly_to(np.array([*self.target[:2], self.climb_from]))
+            v = self.odom.twist.twist.linear
+            if np.linalg.norm(err[:2]) < 0.15 and math.hypot(v.x, v.y) < 0.3:
+                self.climb_from = None
         elif self.state == "FAILED":
             self.fly_to(self.position() if self.target is None else self.target)
         elif self.state == "SEARCH" and t - self.looking_since > 2.0 \

@@ -132,6 +132,7 @@ class DroneMission(Node):
         p("ki_xy", 0.5)
         p("kp_z", 1.2)
         p("ki_z", 0.3)
+        p("z_integral_zone", 100.0)  # m, integrate only this close to the target
         p("kp_yaw", 1.0)
         p("max_speed_xy", 0.6)  # approach, search and alignment
         p("transit_speed", 1.5)  # m/s along the route waypoints
@@ -471,7 +472,8 @@ class DroneMission(Node):
 
     def altitude_command(self, z_err):
         dt = 0.05
-        self.z_integral = float(np.clip(self.z_integral + z_err * dt, -1.0, 1.0))
+        if abs(z_err) < float(self.param("z_integral_zone")):  # not during a climb: overshoot
+            self.z_integral = float(np.clip(self.z_integral + z_err * dt, -1.0, 1.0))
         vz = float(self.param("kp_z")) * z_err + float(self.param("ki_z")) * self.z_integral
         max_z = float(self.param("max_speed_z"))
         return float(np.clip(vz, -max_z, max_z))

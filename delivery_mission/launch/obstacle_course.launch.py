@@ -1,7 +1,7 @@
-"""Obstacle course: the delivery through three walls that only a climbing drone can cross.
+"""Obstacle course: the delivery through two walls that only a climbing drone can cross.
 
-The KUKA cell of the depot, the drone's station at the other end, and in between three walls
-of boxes with one opening each: high, low (off the floor), middle. See course_mission for how
+The KUKA cell of the depot, the drone's station at the other end, and in between two walls
+of boxes with one opening each: one high, one lower. See course_mission for how
 the drone finds its way, and `ros2 run drone_navigation course_check` for the proof that a
 ground robot, or a drone at one constant height, cannot do it.
 
@@ -76,7 +76,7 @@ def setup(context, *args, **kwargs):
             # Inside an opening the lidar sees little more than its sides, and a scan matched
             # 0.3 m off. The drift between two scans is below 1 cm: search +-0.1 m, not 0.25.
             parameters=[os.path.join(nav, 'config', 'slam_toolbox.yaml'), sim,
-                        # And the three walls look alike: with the default +-4 m a loop closure
+                        # And the walls look alike: with the default +-4 m a loop closure
                         # once moved the drone 1.4 m. The real drift stays below 0.35 m.
                         {'correlation_search_space_dimension': 0.2,
                          'loop_search_space_dimension': 1.5}], output='screen')]
@@ -188,6 +188,8 @@ def setup(context, *args, **kwargs):
                      'nav_mode': mode, 'goal': goal, 'map_dir': map_dir, 'table_z': -FLOOR,
                      'layer_heights': ' '.join(str(h) for h in heights), 'max_sweeps': 12,
                      'robot_radius': float(RADIUS), 'max_speed_z': num('climb_speed'),
+                     # Speeding up with the cube on board the drone sank 0.27 m with 1.2 / 0.3
+                     'kp_z': 2.0, 'ki_z': 0.8, 'z_integral_zone': 0.4,
                      'max_speed_xy': 1.0, 'near_speed': num('near_speed'),
                      'sweep_speed': num('sweep_speed'), 'sweep_wait': 2.3,
                      'search_height': 0.9,  # sees 1.2 m of the table, not 0.8
