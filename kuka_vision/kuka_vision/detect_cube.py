@@ -1,7 +1,8 @@
 """Markerless red-cube localization from the fixed RGB-D camera.
 
 1. HSV threshold of the red hue band (red wraps around hue 0) + morphology.
-2. Largest red blob = cube.
+2. Largest red blob = cube. With max_blob_extent (something else is red too, like the drone's
+   arms): the blob whose top face is closest to the cube's.
 3. With depth: back-project the blob pixels to world points, keep the top face
    (points within a few millimeters of the highest point), take its median as the top
    face center and subtract half the cube size along z. This needs no table model.
@@ -28,6 +29,11 @@ from kuka_vision.camera_model import (
     declare_camera_parameters,
     depth_to_meters,
 )
+
+
+def face_error(extents, cube_size):
+    """How far a top face (5th to 95th percentile, x and y) is from the one of the cube [m]."""
+    return float(np.max(np.abs(np.asarray(extents) - 0.9 * cube_size)))
 
 
 class CubeDetector(Node):
@@ -149,6 +155,7 @@ class CubeDetector(Node):
         position = None
         method = "plane"
         contour = None
+        best = None  # with max_blob_extent: how far the chosen top face is from the cube's
         for candidate in contours:
             if cv2.contourArea(candidate) < self.minimum_blob_area:
                 break
@@ -164,13 +171,21 @@ class CubeDetector(Node):
                     contour = candidate
                     break
                 continue
-            center, extent = result
+            center, extents = result
             if np.any(center < self.workspace_min) or np.any(center > self.workspace_max):
                 continue  # outside the arm's workspace (depot background)
-            if self.max_blob_extent > 0.0 and extent > self.max_blob_extent:
-                continue  # too large for the cube (e.g. a red drone arm)
+            if self.max_blob_extent > 0.0:
+                if np.max(extents) > self.max_blob_extent:
+                    continue  # too large for the cube (e.g. a red drone arm)
+                # A propeller can hide part of a drone arm, and the rest is small enough but
+                # still larger in the image than the cube: take the best top face, not the first
+                error = face_error(extents, self.cube_size)
+                if best is not None and error >= best:
+                    continue
+                best = error
             contour, position, method = candidate, center, "depth"
-            break
+            if best is None:
+                break
         if contour is None:
             return
 
@@ -226,9 +241,8 @@ class CubeDetector(Node):
             return None
         center = np.median(top, axis=0)
         center[2] = top_z - 0.5 * self.cube_size
-        extent = float(np.max(np.percentile(top[:, :2], 95.0, axis=0)
-                              - np.percentile(top[:, :2], 5.0, axis=0)))
-        return center, extent
+        extents = np.percentile(top[:, :2], 95.0, axis=0) - np.percentile(top[:, :2], 5.0, axis=0)
+        return center, extents
 
     def _publish_debug(self, image, contour, position, header, method):
         debug = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)

@@ -76,7 +76,10 @@ def setup(context, *args, **kwargs):
             # Inside an opening the lidar sees little more than its sides, and a scan matched
             # 0.3 m off. The drift between two scans is below 1 cm: search +-0.1 m, not 0.25.
             parameters=[os.path.join(nav, 'config', 'slam_toolbox.yaml'), sim,
-                        {'correlation_search_space_dimension': 0.2}], output='screen')]
+                        # And the three walls look alike: with the default +-4 m a loop closure
+                        # once moved the drone 1.4 m. The real drift stays below 0.35 m.
+                        {'correlation_search_space_dimension': 0.2,
+                         'loop_search_space_dimension': 1.5}], output='screen')]
     else:
         localization = [
             Node(package='nav2_map_server', executable='map_server', name='map_server',
@@ -88,6 +91,13 @@ def setup(context, *args, **kwargs):
                 package='nav2_lifecycle_manager', executable='lifecycle_manager',
                 name='lifecycle_manager_localization', output='screen',
                 parameters=[sim, {'autostart': True, 'node_names': ['map_server', 'amcl']}])])]
+
+    # What the three lifecycle managers start (the last list is in Nav2's navigation_launch.py)
+    managed = ['/height_planner/planner_server',
+               '/controller_server /smoother_server /planner_server /behavior_server '
+               '/bt_navigator /waypoint_follower /velocity_smoother']
+    if mode == 'map':
+        managed.append('/map_server /amcl')
 
     return [
         AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH', models),
@@ -166,6 +176,9 @@ def setup(context, *args, **kwargs):
                                           **{k: '-1.5' for k in ('decel_lim_x', 'decel_lim_y')},
                                           'default_nav_to_pose_bt_xml': os.path.join(
                                               nav, 'config', 'navigate_to_pose_course.xml')})}.items()),
+            # The answer to a lifecycle manager can get lost, and then it waits for ever
+            Node(package='drone_navigation', executable='lifecycle_watchdog', output='screen',
+                 parameters=[{'groups': managed}]),
             Node(package='delivery_mission', executable='course_mission', output='screen',
                  remappings=[('/quadcopter/odom', '/quadcopter/odom_est')],
                  parameters=[sim, band, {
