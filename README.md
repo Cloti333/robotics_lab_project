@@ -6,17 +6,9 @@ home. On the first flight the drone has no map: it explores and builds one.
 
 - **Localization**: IMU and 3D lidar in a Kalman filter, plus slam_toolbox (AMCL on a saved map)
 - **Navigation**: Nav2 with one map per flight height
-- **Control**: own flight controller for the drone, own computed-torque controller for the arm
+- **Control**: flight controller for the drone, computed-torque controller for the arm
 - **Vision**: crosses, cube and gripper found by colour and shape, without markers
 - **Cooperation**: the drone tells the arm where its tray is; a load cell confirms the cube
-
-On this course the drone uses only its simulated sensors; its true position only serves to measure the
-errors. Still simplified: the cube is held by a fixed joint, not by friction, and the sensors are
-cleaner than real ones.
-
-## Run it from scratch
-
-You need Linux with a desktop, git, [Docker](https://docs.docker.com/engine/install/) and about 10 GB of disk.
 
 **On your computer.** Clone into your home folder: the run script looks for the project there.
 
